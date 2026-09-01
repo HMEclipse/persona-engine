@@ -1,0 +1,28 @@
+services:
+  backend:
+    build: ./backend
+    container_name: characterai-backend
+    volumes:
+      - db-data:/app/data
+    environment:
+      - DATABASE_PATH=/app/data/characterai.db
+    # Lets the container reach services on the host (e.g. LM Studio at
+    # http://host.docker.internal:1234/v1). Required on Linux; a no-op on
+    # Docker Desktop where host.docker.internal already resolves.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: characterai-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db-data:
