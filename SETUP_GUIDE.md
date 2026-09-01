@@ -7,17 +7,18 @@ A step-by-step guide to get the Persona Engine application running on your Windo
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Prerequisites](#prerequisites)
-3. [Step 1 — Install & Start LM Studio](#step-1--install--start-lm-studio)
-4. [Step 2 — Set Up the Backend (Python / FastAPI)](#step-2--set-up-the-backend-python--fastapi)
-5. [Step 3 — Set Up the Frontend (React / Vite)](#step-3--set-up-the-frontend-react--vite)
-6. [Step 4 — Open the App](#step-4--open-the-app)
-7. [Configuring the LLM Provider (Settings)](#configuring-the-llm-provider-settings)
-8. [Docker Setup (Alternative)](#docker-setup-alternative)
-9. [Running Tests](#running-tests)
-10. [API Documentation](#api-documentation)
-11. [Project Structure](#project-structure)
-12. [Troubleshooting](#troubleshooting)
+2. [Prerequisites & Setup Paths](#prerequisites--setup-paths)
+3. [Step 1 — Install & Start LM Studio (All Paths)](#step-1--install--start-lm-studio-all-paths)
+4. [Path A: Manual Setup (Python / Node.js)](#path-a--manual-setup-python--nodejs)
+   - [Step A.1 — Set Up the Backend](#step-a1--set-up-the-backend-python--fastapi)
+   - [Step A.2 — Set Up the Frontend](#step-a2--set-up-the-frontend-react--vite)
+   - [Step A.3 — Open the App](#step-a3--open-the-app)
+5. [Path B: Docker Setup](#path-b--docker-setup)
+6. [Configuring the LLM Provider (Settings)](#configuring-the-llm-provider-settings)
+7. [Running Tests](#running-tests)
+8. [API Documentation](#api-documentation)
+9. [Project Structure](#project-structure)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -41,39 +42,47 @@ The app uses **SQLite** — a file-based database that requires no separate serv
 
 ---
 
-## Prerequisites
+## Prerequisites & Setup Paths
 
-Install the following before proceeding:
+You can run Persona Engine via **Path A (Manual)** or **Path B (Docker)** — both require LM Studio. Choose based on your preference:
 
-### 1. Python 3.11 or higher
+### Path A: Manual Setup — Install Everything
 
-- Download from [python.org](https://www.python.org/downloads/)
-- During installation, **check "Add Python to PATH"**
-- Verify installation:
-  ```powershell
-  python --version
-  ```
-  You should see `Python 3.11.x` or higher.
+Choose this if you want full control and don't mind installing dependencies.
 
-### 2. Node.js 18 or higher
+**Required:**
+1. **LM Studio** — Download from [lmstudio.ai](https://lmstudio.ai)
+2. **Python 3.11 or higher**
+   - Download from [python.org](https://www.python.org/downloads/)
+   - During installation, **check "Add Python to PATH"**
+   - Verify: `python --version` → should be `3.11.x` or higher
+3. **Node.js 18 or higher**
+   - Download from [nodejs.org](https://nodejs.org/) (LTS recommended)
+   - Verify: `node --version` and `npm --version`
 
-- Download from [nodejs.org](https://nodejs.org/) (LTS recommended)
-- Verify installation:
-  ```powershell
-  node --version
-  npm --version
-  ```
+### Path B: Docker Setup — Minimal Dependencies
 
-### 3. LM Studio
+Choose this if you prefer containerization and already have Docker installed.
 
-- Download from [lmstudio.ai](https://lmstudio.ai)
-- Install and open the application
+**Required:**
+1. **LM Studio** — Download from [lmstudio.ai](https://lmstudio.ai)
+2. **Docker Desktop**
+   - Download from [docker.com](https://www.docker.com/products/docker-desktop/)
+   - Verify: `docker --version` and `docker compose --version`
 
 ---
 
-## Step 1 — Install & Start LM Studio
+### ➤ Continue Below
 
-LM Studio provides the local LLM that powers character conversations.
+**All users:** Start with [Step 1 — Install & Start LM Studio](#step-1--install--start-lm-studio-all-paths).
+
+Then follow either **[Path A](#path-a--manual-setup-python--nodejs)** or **[Path B](#path-b--docker-setup)** depending on your choice above.
+
+---
+
+## Step 1 — Install & Start LM Studio (All Paths)
+
+LM Studio provides the local LLM that powers character conversations. **All setup paths require this step.**
 
 1. **Open LM Studio**
 
@@ -102,23 +111,27 @@ LM Studio provides the local LLM that powers character conversations.
 
 ---
 
-## Step 2 — Set Up the Backend (Python / FastAPI)
+## Path A: Manual Setup (Python / Node.js)
+
+Follow this path if you chose **Path A** above. This runs the backend and frontend directly on your machine.
+
+### Step A.1 — Set Up the Backend (Python / FastAPI)
 
 Open a **terminal** (PowerShell or Command Prompt) and run the following commands:
 
-### 2.1 Navigate to the backend folder
+#### A.1.1 Navigate to the backend folder
 
 ```powershell
 cd "path\to\persona-engine\backend"
 ```
 
-### 2.2 Create a Python virtual environment
+#### A.1.2 Create a Python virtual environment
 
 ```powershell
 python -m venv venv
 ```
 
-### 2.3 Activate the virtual environment
+#### A.1.3 Activate the virtual environment
 
 **Windows (PowerShell):**
 ```powershell
@@ -135,7 +148,7 @@ venv\Scripts\activate.bat
 > Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 > ```
 
-### 2.4 Install Python dependencies
+#### A.1.4 Install Python dependencies
 
 ```powershell
 pip install -r requirements.txt
@@ -149,7 +162,7 @@ This installs:
 - `pydantic` — data validation
 - `pytest` / `pytest-asyncio` — testing tools
 
-### 2.5 Start the backend server
+#### A.1.5 Start the backend server
 
 ```powershell
 uvicorn main:app --reload --port 8000
@@ -165,25 +178,23 @@ INFO:     Started reloader process
 
 **Keep this terminal open — the backend must stay running.**
 
----
-
-## Step 3 — Set Up the Frontend (React / Vite)
+### Step A.2 — Set Up the Frontend (React / Vite)
 
 Open a **second terminal** (keep the backend terminal running) and run:
 
-### 3.1 Navigate to the frontend folder
+#### A.2.1 Navigate to the frontend folder
 
 ```powershell
 cd "path\to\persona-engine\frontend"
 ```
 
-### 3.2 Install Node.js dependencies
+#### A.2.2 Install Node.js dependencies
 
 ```powershell
 npm install
 ```
 
-### 3.3 Start the frontend dev server
+#### A.2.3 Start the frontend dev server
 
 ```powershell
 npm run dev
@@ -201,9 +212,7 @@ You should see output like:
 
 **Keep this terminal open — the frontend must stay running.**
 
----
-
-## Step 4 — Open the App
+### Step A.3 — Open the App
 
 1. Open your browser and go to: **http://localhost:5173**
 2. You should see the Persona Engine home page
@@ -237,8 +246,8 @@ Enter the **Local LLM URL**. This is an **OpenAI-compatible** endpoint, so it mu
 
 | How you run the app | Local LLM URL to enter |
 |---------------------|------------------------|
-| Backend directly on your machine (Steps 2–4) | `http://localhost:1234/v1` |
-| Backend in **Docker** | `http://host.docker.internal:1234/v1` |
+| Backend directly on your machine (Path A) | `http://localhost:1234/v1` |
+| Backend in **Docker** (Path B) | `http://host.docker.internal:1234/v1` |
 
 > **Why the difference?** Inside a Docker container, `localhost` refers to the *container itself*, not your PC — so `http://localhost:1234` can't reach LM Studio and you get a **502 Bad Gateway**. `host.docker.internal` is a special hostname that Docker Desktop resolves to your host machine.
 
@@ -256,15 +265,11 @@ At the bottom of the Settings page, **Clear Database** permanently deletes **all
 
 ---
 
-## Docker Setup (Alternative)
+## Path B: Docker Setup
 
-If you prefer containers over manual setup, you can run the entire app with Docker. This skips Steps 2–4 above.
+Follow this path if you chose **Path B** above. Docker handles Python, Node.js, and all dependencies automatically.
 
-### Prerequisites
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running
-
-### Build & Run
+### Step B.1 — Build & Run Containers
 
 ```powershell
 cd "path\to\persona-engine"
@@ -273,7 +278,7 @@ docker compose up --build
 
 First build takes a few minutes. After that, the app is available at **http://localhost:3000**.
 
-### What Each Container Does
+### Step B.2 — Containers Overview
 
 | Container | Role | Port |
 |-----------|------|------|
@@ -282,7 +287,7 @@ First build takes a few minutes. After that, the app is available at **http://lo
 
 There is **no database container** — SQLite runs inside the backend container, with the database file stored in a Docker volume (`db-data`) so your data persists across restarts.
 
-### Useful Commands
+### Step B.3 — Useful Docker Commands
 
 ```powershell
 # Start in the background
@@ -301,7 +306,7 @@ docker compose down -v
 docker compose up --build
 ```
 
-### LLM Connectivity
+### Step B.4 — LLM Connectivity
 
 When running in Docker, the backend container needs to reach your LLM server:
 
@@ -342,6 +347,7 @@ FastAPI auto-generates interactive API docs. With the backend running, visit:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `GET` | `/api/health` | Health check — verify API is running |
 | `GET` | `/api/characters/` | List all characters |
 | `POST` | `/api/characters/` | Create a new character |
 | `POST` | `/api/characters/generate` | Draft a character (name, persona, etc.) from an idea using the LLM |
@@ -357,6 +363,8 @@ FastAPI auto-generates interactive API docs. With the backend running, visit:
 | `GET` | `/api/settings/` | Get current LLM provider settings |
 | `PUT` | `/api/settings/` | Update LLM provider settings |
 | `DELETE` | `/api/settings/database` | Clear all characters, conversations, and messages |
+| `GET` | `/api/user/` | Get the current user profile |
+| `PUT` | `/api/user/` | Update the current user profile (name, pronouns, avatar, description) |
 
 ---
 
