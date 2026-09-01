@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import engine, Base
 from models import User, Character, Conversation, Message  # Ensure all models are loaded
-from routers import characters, chats, settings, user
+from routers import characters, chats, settings, user, llm
 
 # Create all tables
 Base.metadata.create_all(bind=engine)
@@ -23,6 +23,7 @@ app.include_router(characters.router)
 app.include_router(chats.router)
 app.include_router(settings.router)
 app.include_router(user.router)
+app.include_router(llm.router)
 
 
 @app.get("/api/health")

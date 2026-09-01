@@ -1,370 +1,341 @@
-# Persona Engine — Setup & Run Guide
+# Persona Engine — Detailed Setup Guide
 
-A step-by-step guide to get the Persona Engine application running on your Windows machine.
+Complete setup instructions for developers and advanced users.
 
 ---
 
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Prerequisites & Setup Paths](#prerequisites--setup-paths)
-3. [Step 1 — Install & Start LM Studio (All Paths)](#step-1--install--start-lm-studio-all-paths)
-4. [Path A: Manual Setup (Python / Node.js)](#path-a--manual-setup-python--nodejs)
-   - [Step A.1 — Set Up the Backend](#step-a1--set-up-the-backend-python--fastapi)
-   - [Step A.2 — Set Up the Frontend](#step-a2--set-up-the-frontend-react--vite)
-   - [Step A.3 — Open the App](#step-a3--open-the-app)
-5. [Path B: Docker Setup](#path-b--docker-setup)
-6. [Configuring the LLM Provider (Settings)](#configuring-the-llm-provider-settings)
-7. [Running Tests](#running-tests)
-8. [API Documentation](#api-documentation)
-9. [Project Structure](#project-structure)
+2. [Setup Paths](#setup-paths)
+3. [Path 1: Docker + Ollama (Easiest)](#path-1-docker--ollama-easiest)
+4. [Path 2: Docker + Local LM Studio](#path-2-docker--local-lm-studio)
+5. [Path 3: Manual Setup (Python + Node.js)](#path-3-manual-setup-python--nodejs)
+6. [LLM Configuration](#llm-configuration)
+7. [API Endpoints Reference](#api-endpoints-reference)
+8. [Project Structure](#project-structure)
+9. [Running Tests](#running-tests)
 10. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Overview
 
-This application (Persona Engine) is a local Character.AI clone that lets you create AI characters and chat with them. It uses three components that all need to be running simultaneously:
+**Persona Engine** is a local Character.AI clone that runs entirely on your machine:
 
-| Component | Technology | Default URL |
-|-----------|------------|-------------|
-| **LLM Server** | LM Studio (OpenAI-compatible API) | `http://localhost:1234` |
-| **Backend API** | Python 3.11+ / FastAPI / SQLite | `http://localhost:8000` |
-| **Frontend UI** | React 18 / Vite | `http://localhost:5173` |
+| Component | Tech | Purpose |
+|-----------|------|---------|
+| **Frontend** | React 18 + Vite | User interface (http://localhost:3000) |
+| **Backend** | Python FastAPI | REST API (http://localhost:8000) |
+| **Database** | SQLite | Stores characters, conversations, messages |
+| **LLM** | Ollama / LM Studio / API | Generates character responses |
 
-### How the Database Works
-
-The app uses **SQLite** — a file-based database that requires no separate server or container. When the backend starts, it automatically creates a `characterai.db` file that stores all your characters, conversations, and messages. There is no database container to manage.
-
-- **Local dev:** the file lives in the `backend/` folder
-- **Docker:** the file lives in a named Docker volume (`db-data`) so data survives container restarts
-- **Settings** (`settings.json`) are stored alongside the database
+All data is stored locally. Nothing is sent to external services unless you explicitly configure cloud APIs (OpenAI, Anthropic).
 
 ---
 
-## Prerequisites & Setup Paths
+## Setup Paths
 
-You can run Persona Engine via **Path A (Manual)** or **Path B (Docker)** — both require LM Studio. Choose based on your preference:
+Choose based on your preference:
 
-### Path A: Manual Setup — Install Everything
-
-Choose this if you want full control and don't mind installing dependencies.
-
-**Required:**
-1. **LM Studio** — Download from [lmstudio.ai](https://lmstudio.ai)
-2. **Python 3.11 or higher**
-   - Download from [python.org](https://www.python.org/downloads/)
-   - During installation, **check "Add Python to PATH"**
-   - Verify: `python --version` → should be `3.11.x` or higher
-3. **Node.js 18 or higher**
-   - Download from [nodejs.org](https://nodejs.org/) (LTS recommended)
-   - Verify: `node --version` and `npm --version`
-
-### Path B: Docker Setup — Minimal Dependencies
-
-Choose this if you prefer containerization and already have Docker installed.
-
-**Required:**
-1. **LM Studio** — Download from [lmstudio.ai](https://lmstudio.ai)
-2. **Docker Desktop**
-   - Download from [docker.com](https://www.docker.com/products/docker-desktop/)
-   - Verify: `docker --version` and `docker compose --version`
+| Path | Easiest? | Requires | LLM Source | Setup Time |
+|------|----------|----------|------------|------------|
+| **1: Docker + Ollama** | ✅ Yes | Docker Desktop | Containerized (easiest) | 5 min + model download |
+| **2: Docker + LM Studio** | ⚠️ Medium | Docker + LM Studio | Local app on PC | 10 min |
+| **3: Manual Setup** | ❌ Complex | Python + Node.js + LM Studio | Local app on PC | 20 min |
 
 ---
 
-### ➤ Continue Below
+## Path 1: Docker + Ollama (Easiest)
 
-**All users:** Start with [Step 1 — Install & Start LM Studio](#step-1--install--start-lm-studio-all-paths).
+**Best for:** Non-technical users, quickest setup, no extra software.
 
-Then follow either **[Path A](#path-a--manual-setup-python--nodejs)** or **[Path B](#path-b--docker-setup)** depending on your choice above.
+Ollama runs in a Docker container. You download models from the app's Settings tab. No command line needed after the first run.
 
----
+### Step 1: Install Docker Desktop
 
-## Step 1 — Install & Start LM Studio (All Paths)
+- Download [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- Install and start it
+- Verify: Open Command Prompt and run `docker --version` (should show `Docker version 20.x+`)
 
-LM Studio provides the local LLM that powers character conversations. **All setup paths require this step.**
+### Step 2: Start the Application
 
-1. **Open LM Studio**
+1. Navigate to the project folder:
+   ```cmd
+   cd path\to\persona-engine
+   ```
 
-2. **Download a model**
-   - Go to the **Search** / **Discover** tab
-   - Search for a model (recommended options):
-     - `llama-3` — great general-purpose model
-     - `mistral` — fast and capable
-     - `gemma` — Google's lightweight model
-   - Click **Download** on a quantized version (e.g., Q4_K_M for a good balance of speed and quality)
+2. Start containers:
+   ```cmd
+   docker compose up --build
+   ```
+   
+   On first run, this builds images and starts containers. Wait for output like:
+   ```
+   characterai-frontend | ➜  Local:   http://localhost:3000
+   ```
 
-3. **Start the local server**
-   - Go to the **Local Server** tab (icon on the left sidebar)
-   - Select your downloaded model from the dropdown
-   - Click **Start Server**
-   - The server starts on `http://localhost:1234` by default
+3. Open your browser to **http://localhost:3000**
 
-4. **Verify it's running**
-   - Open a browser or run:
-     ```powershell
-     curl http://localhost:1234/v1/models
-     ```
-   - You should see a JSON response listing the loaded model
+### Step 3: Download a Model (One-Time Setup)
 
-> **Important:** LM Studio must be running with a model loaded whenever you want to chat with characters. The backend connects to `http://localhost:1234/v1` for all LLM requests.
+1. Click **Settings** (gear icon) in the top-right
+2. Click the **"Get LLM Models"** tab
+3. Select your GPU's VRAM (4GB, 8GB, 12GB, 16GB, or 24GB)
+4. Click **Download** on a recommended model
+5. Wait for the download to complete (takes 5-30 minutes depending on model size and internet speed)
 
----
+Once downloaded, you're ready to create characters and chat!
 
-## Path A: Manual Setup (Python / Node.js)
+### Step 4: Stopping & Restarting
 
-Follow this path if you chose **Path A** above. This runs the backend and frontend directly on your machine.
+**To stop the app:**
+```cmd
+docker compose down
+```
+(In the terminal running `docker compose up`, press `Ctrl+C`)
 
-### Step A.1 — Set Up the Backend (Python / FastAPI)
+**To start it again:**
+```cmd
+docker compose up
+```
+(Models stay on your PC — no re-download needed)
 
-Open a **terminal** (PowerShell or Command Prompt) and run the following commands:
-
-#### A.1.1 Navigate to the backend folder
-
-```powershell
-cd "path\to\persona-engine\backend"
+**To run in the background** (so you don't need the terminal open):
+```cmd
+docker compose up -d
 ```
 
-#### A.1.2 Create a Python virtual environment
+Then view logs with:
+```cmd
+docker compose logs -f
+```
 
-```powershell
+### Step 5: Complete Removal
+
+If you want to delete the entire project:
+```cmd
+docker compose down
+rmdir /s persona-engine
+```
+Everything (database, models, settings) is deleted from your PC.
+
+---
+
+## Path 2: Docker + Local LM Studio
+
+**Best for:** Users who already have LM Studio installed, or prefer managing LLMs separately.
+
+### Step 1: Install & Start LM Studio
+
+1. Download [LM Studio](https://lmstudio.ai)
+2. Open LM Studio
+3. Go to **Search / Discover** tab and download a model (e.g., Mistral 7B)
+4. Go to **Local Server** tab
+5. Select your model and click **Start Server**
+6. Verify it's running:
+   ```cmd
+   curl http://localhost:1234/v1/models
+   ```
+   You should get a JSON response.
+
+**Important:** LM Studio must be running before you start the app.
+
+### Step 2: Install Docker Desktop
+
+- Download [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- Install and start it
+
+### Step 3: Start Persona Engine
+
+```cmd
+cd path\to\persona-engine
+docker compose up --build
+```
+
+### Step 4: Configure LLM in Settings
+
+1. Open http://localhost:3000
+2. Click **Settings** → **LLM Provider**
+3. Select **"Local LLM (Custom Server)"**
+4. Enter URL: `http://host.docker.internal:1234/v1`
+
+   > **Why `host.docker.internal`?** Inside Docker, `localhost` = the container, not your PC. Docker resolves `host.docker.internal` to your machine.
+
+5. In **LM Studio**, go to **Local Server** tab and enable **"Serve on Local Network"** so the container can reach it
+6. Click **Save Settings**
+
+### Step 5: Create Characters & Chat
+
+You're ready! Click "New Character" to start.
+
+---
+
+## Path 3: Manual Setup (Python + Node.js)
+
+**Best for:** Developers who want to run code directly without Docker, or need to modify backend/frontend.
+
+### Prerequisites
+
+- **Python 3.11+** — [download](https://www.python.org/downloads/) (check "Add Python to PATH" during install)
+- **Node.js 18+ (LTS)** — [download](https://nodejs.org/)
+- **LM Studio** — [download](https://lmstudio.ai) and start a local server
+
+Verify installations:
+```cmd
+python --version
+node --version
+npm --version
+```
+
+### Step 1: Set Up Backend
+
+```cmd
+cd path\to\persona-engine\backend
+```
+
+Create a virtual environment:
+```cmd
 python -m venv venv
 ```
 
-#### A.1.3 Activate the virtual environment
-
-**Windows (PowerShell):**
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-**Windows (Command Prompt):**
+Activate it:
 ```cmd
 venv\Scripts\activate.bat
 ```
 
-> **PowerShell Execution Policy:** If you get an error about scripts being disabled, run this first:
-> ```powershell
-> Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-> ```
-
-#### A.1.4 Install Python dependencies
-
-```powershell
+Install dependencies:
+```cmd
 pip install -r requirements.txt
 ```
 
-This installs:
-- `fastapi` — web framework
-- `uvicorn` — ASGI server
-- `sqlalchemy` — ORM for SQLite database
-- `httpx` — async HTTP client (for calling LM Studio)
-- `pydantic` — data validation
-- `pytest` / `pytest-asyncio` — testing tools
-
-#### A.1.5 Start the backend server
-
-```powershell
+Start the backend server:
+```cmd
 uvicorn main:app --reload --port 8000
 ```
 
-You should see output like:
+You should see:
 ```
-INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-INFO:     Started reloader process
-```
-
-> **Note:** The `--reload` flag enables auto-reload on code changes (useful for development). A SQLite database file (`characterai.db`) will be automatically created in the `backend/` folder on first run.
-
-**Keep this terminal open — the backend must stay running.**
-
-### Step A.2 — Set Up the Frontend (React / Vite)
-
-Open a **second terminal** (keep the backend terminal running) and run:
-
-#### A.2.1 Navigate to the frontend folder
-
-```powershell
-cd "path\to\persona-engine\frontend"
+INFO:     Uvicorn running on http://127.0.0.1:8000
 ```
 
-#### A.2.2 Install Node.js dependencies
+**Keep this terminal open.**
 
-```powershell
+### Step 2: Set Up Frontend
+
+Open a **second terminal**:
+
+```cmd
+cd path\to\persona-engine\frontend
 npm install
-```
-
-#### A.2.3 Start the frontend dev server
-
-```powershell
 npm run dev
 ```
 
-You should see output like:
+You should see:
 ```
-  VITE v5.4.x  ready in XXX ms
-
-  ➜  Local:   http://localhost:5173/
-  ➜  Network: use --host to expose
+➜  Local:   http://localhost:5173
 ```
 
-> **Note:** The Vite dev server is pre-configured to proxy all `/api` requests to `http://localhost:8000`, so the frontend and backend communicate seamlessly.
+### Step 3: Open the App
 
-**Keep this terminal open — the frontend must stay running.**
+Visit **http://localhost:5173** in your browser.
 
-### Step A.3 — Open the App
+### Step 4: Start LM Studio
 
-1. Open your browser and go to: **http://localhost:5173**
-2. You should see the Persona Engine home page
+1. Open LM Studio
+2. Download a model (Mistral, Llama, etc.)
+3. Go to **Local Server** tab
+4. Select the model and click **Start Server**
+5. It should run on **http://localhost:1234**
 
-### Using the App
+### Step 5: Configure Settings
 
-1. **Create a character** — Click "New Character". You can either:
-   - **Generate with AI** — type a rough idea into the **Create with AI** box (e.g. "a grumpy medieval blacksmith who secretly writes poetry") and click **Generate Details**. The AI drafts the name, tagline, description, persona, and greeting for you to review and edit. *(Requires a working LLM provider — see [Configuring the LLM Provider](#configuring-the-llm-provider-settings).)*
-   - **Fill it in manually:**
-     - **Name** — the character's name (required)
-     - **Tagline** — a short description
-     - **Description** — detailed background
-     - **Persona** — instructions for how the AI should behave as this character (required)
-     - **Greeting** — what the character says when a conversation starts
-   - **Avatar** — click **Upload Image** to pick a picture from your computer (JP/PNG/etc., max 2 MB). No URL needed — the image is stored with the character.
-2. **Start chatting** — Click the chat icon on any character card
-3. **Manage conversations** — The sidebar shows all your chats with a character; you can create new conversations or delete old ones
-4. **Settings** — Click the gear icon in the navbar to choose your LLM provider (Local, OpenAI, or Anthropic) and set the connection URL / API keys. See [Configuring the LLM Provider (Settings)](#configuring-the-llm-provider-settings).
+In the app:
+1. Click **Settings** → **LLM Provider**
+2. Select **"Local LLM"**
+3. Enter URL: `http://localhost:1234/v1`
+4. Click **Save Settings**
+
+### Step 6: Create Characters & Chat
+
+Now you can create characters and start chatting!
 
 ---
 
-## Configuring the LLM Provider (Settings)
+## LLM Configuration
 
-Open the app, then click the **gear icon** (Settings) in the navbar and pick a provider.
+Click **Settings** (gear icon) → **LLM Provider** to configure.
 
-### Local LLM (LM Studio, Ollama, etc.)
+### Ollama (Containerized in Docker)
 
-Enter the **Local LLM URL**. This is an **OpenAI-compatible** endpoint, so it must end with **`/v1`** — that's the path prefix where `/chat/completions` lives. Without `/v1`, requests hit the wrong path and fail.
+- **Mode:** Ollama
+- No URL needed — automatically configured
+- Go to **"Get LLM Models"** tab to download models
+- Models are stored in `ollama-data/` folder in your project
 
-**Which URL to enter depends on how you run the backend:**
+### Local LM Studio or Custom Server
 
-| How you run the app | Local LLM URL to enter |
-|---------------------|------------------------|
-| Backend directly on your machine (Path A) | `http://localhost:1234/v1` |
-| Backend in **Docker** (Path B) | `http://host.docker.internal:1234/v1` |
+- **Mode:** Custom Server
+- **URL:** 
+  - If backend is on your PC: `http://localhost:1234/v1`
+  - If backend is in Docker: `http://host.docker.internal:1234/v1`
+  - For other servers/ports: match the pattern (e.g., `http://host.docker.internal:11434/v1` for Ollama on port 11434)
 
-> **Why the difference?** Inside a Docker container, `localhost` refers to the *container itself*, not your PC — so `http://localhost:1234` can't reach LM Studio and you get a **502 Bad Gateway**. `host.docker.internal` is a special hostname that Docker Desktop resolves to your host machine.
+> **Critical:** URL must end with `/v1` — that's the OpenAI-compatible API path.
 
-**If you run in Docker, you must also enable network access in LM Studio:** in the **Local Server** tab, turn on **"Serve on Local Network"** (this binds the server to `0.0.0.0`). By default LM Studio only listens on `127.0.0.1`, which the container cannot reach even via `host.docker.internal`.
+### OpenAI API
 
-> Using a different local server or port (e.g. Ollama on `11434`)? Keep the same pattern — match the port and keep the `/v1` suffix, e.g. `http://host.docker.internal:11434/v1`.
+- **Provider:** OpenAI
+- **API Key:** Paste your key (starting with `sk-`)
+- **Model:** Usually `gpt-4o` or `gpt-4-turbo`
+- Charges per API call
 
-### OpenAI / Anthropic
+### Anthropic API
 
-Select the provider, paste your API key, and set the model name. **No URL is required** — the backend calls the official API directly. This works the same whether you run locally or in Docker.
-
-### Danger Zone — Clear Database
-
-At the bottom of the Settings page, **Clear Database** permanently deletes **all** characters, conversations, and messages. It asks for confirmation before deleting, and the action **cannot be undone**.
-
----
-
-## Path B: Docker Setup
-
-Follow this path if you chose **Path B** above. Docker handles Python, Node.js, and all dependencies automatically.
-
-### Step B.1 — Build & Run Containers
-
-```powershell
-cd "path\to\persona-engine"
-docker compose up --build
-```
-
-First build takes a few minutes. After that, the app is available at **http://localhost:3000**.
-
-### Step B.2 — Containers Overview
-
-| Container | Role | Port |
-|-----------|------|------|
-| `characterai-backend` | FastAPI API server | Internal (8000) |
-| `characterai-frontend` | Nginx serving the built React app + proxying `/api/` to the backend | **3000** → 80 |
-
-There is **no database container** — SQLite runs inside the backend container, with the database file stored in a Docker volume (`db-data`) so your data persists across restarts.
-
-### Step B.3 — Useful Docker Commands
-
-```powershell
-# Start in the background
-docker compose up --build -d
-
-# View logs
-docker compose logs -f
-
-# Stop everything
-docker compose down
-
-# Stop and delete all data (characters, conversations, settings)
-docker compose down -v
-
-# Rebuild after code changes
-docker compose up --build
-```
-
-### Step B.4 — LLM Connectivity
-
-When running in Docker, the backend container needs to reach your LLM server:
-
-- **LM Studio on the host machine:** use `http://host.docker.internal:1234/v1` as the Local LLM URL in Settings (Docker Desktop resolves `host.docker.internal` to your host), **and** enable **"Serve on Local Network"** in LM Studio so it accepts the connection. See [Configuring the LLM Provider (Settings)](#configuring-the-llm-provider-settings) for full details.
-- **OpenAI / Anthropic:** just enter your API key in Settings — the container can reach external APIs directly.
-
-The `docker-compose.yml` adds `host.docker.internal` to the backend container (via `extra_hosts`) so this hostname also resolves on Linux, not just Docker Desktop.
-
-> **Tip:** Go to **http://localhost:3000** → gear icon → Settings to configure your provider after starting the containers.
+- **Provider:** Anthropic
+- **API Key:** Paste your key (starting with `sk-ant-`)
+- **Model:** Usually `claude-sonnet-4-20250514`
+- Charges per API call
 
 ---
 
-## Running Tests
+## API Endpoints Reference
 
-The backend includes API tests using `pytest`. To run them:
+Backend runs on **http://localhost:8000** (or inside Docker container).
 
-```powershell
-cd backend
-.\venv\Scripts\Activate.ps1    # activate venv if not already active
-pytest tests/ -v
-```
+### Interactive Docs
 
-Tests use an **in-memory SQLite database**, so they won't affect your real data.
+- **Swagger UI:** http://localhost:8000/docs
+- **ReDoc:** http://localhost:8000/redoc
 
----
+### Common Endpoints
 
-## API Documentation
-
-FastAPI auto-generates interactive API docs. With the backend running, visit:
-
-| URL | Description |
-|-----|-------------|
-| http://localhost:8000/docs | Swagger UI — interactive API explorer |
-| http://localhost:8000/redoc | ReDoc — alternative API reference |
-| http://localhost:8000/api/health | Health check endpoint |
-
-### Key API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/health` | Health check — verify API is running |
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/health` | Verify API is running |
+| `POST` | `/api/characters/` | Create new character |
 | `GET` | `/api/characters/` | List all characters |
-| `POST` | `/api/characters/` | Create a new character |
-| `POST` | `/api/characters/generate` | Draft a character (name, persona, etc.) from an idea using the LLM |
-| `GET` | `/api/characters/{id}` | Get a specific character |
-| `PATCH` | `/api/characters/{id}` | Update a character |
-| `DELETE` | `/api/characters/{id}` | Delete a character |
-| `POST` | `/api/characters/{id}/conversations` | Start a new conversation |
-| `GET` | `/api/characters/{id}/conversations` | List conversations for a character |
-| `GET` | `/api/conversations/{id}` | Get conversation with messages |
-| `DELETE` | `/api/conversations/{id}` | Delete a conversation |
-| `POST` | `/api/conversations/{id}/chat` | Send a message (non-streaming) |
-| `POST` | `/api/conversations/{id}/chat/stream` | Send a message (streaming SSE) |
-| `GET` | `/api/settings/` | Get current LLM provider settings |
-| `PUT` | `/api/settings/` | Update LLM provider settings |
-| `DELETE` | `/api/settings/database` | Clear all characters, conversations, and messages |
-| `GET` | `/api/user/` | Get the current user profile |
-| `PUT` | `/api/user/` | Update the current user profile (name, pronouns, avatar, description) |
+| `GET` | `/api/characters/{id}` | Get character details |
+| `PATCH` | `/api/characters/{id}` | Update character |
+| `DELETE` | `/api/characters/{id}` | Delete character |
+| `POST` | `/api/characters/{id}/conversations` | Start conversation |
+| `GET` | `/api/characters/{id}/conversations` | List conversations |
+| `POST` | `/api/conversations/{id}/chat` | Send message |
+| `POST` | `/api/conversations/{id}/chat/stream` | Stream response |
+| `GET` | `/api/settings/` | Get LLM settings |
+| `PUT` | `/api/settings/` | Update LLM settings |
+| `GET` | `/api/user/` | Get user profile |
+| `PUT` | `/api/user/` | Update user profile |
+
+### LLM Management Endpoints (Docker + Ollama only)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/llm/status` | Check if Ollama is running |
+| `GET` | `/api/llm/models/by-vram/{gb}` | Get models for VRAM tier |
+| `GET` | `/api/llm/installed` | List installed models |
+| `POST` | `/api/llm/pull` | Download a model |
+| `DELETE` | `/api/llm/delete/{model}` | Delete a model |
 
 ---
 
@@ -372,149 +343,133 @@ FastAPI auto-generates interactive API docs. With the backend running, visit:
 
 ```
 persona-engine/
+├── README.md                # Quick start guide
 ├── SETUP_GUIDE.md           # This file
-├── README.md                # Project overview
+├── docker-compose.yml       # Docker services definition
 │
 ├── backend/
-│   ├── main.py              # FastAPI app entry point, CORS config
-│   ├── database.py          # SQLAlchemy engine & session setup (SQLite)
-│   ├── models.py            # DB models: Character, Conversation, Message
-│   ├── schemas.py           # Pydantic request/response schemas
+│   ├── main.py              # FastAPI app
+│   ├── database.py          # SQLite setup
+│   ├── models.py            # Data models
+│   ├── schemas.py           # Request/response schemas
 │   ├── requirements.txt     # Python dependencies
+│   ├── Dockerfile
 │   ├── routers/
-│   │   ├── characters.py    # Character CRUD endpoints
-│   │   ├── chats.py         # Conversation & messaging endpoints
-│   │   └── settings.py      # LLM provider settings endpoints
+│   │   ├── characters.py    # Character endpoints
+│   │   ├── chats.py         # Chat endpoints
+│   │   ├── settings.py      # Settings endpoints
+│   │   ├── llm.py           # LLM management (Ollama)
+│   │   └── user.py          # User profile endpoints
 │   ├── services/
-│   │   └── llm.py           # LLM API client (local, OpenAI, Anthropic)
-│   ├── tests/
-│   │   └── test_api.py      # API tests (pytest)
-│   ├── Dockerfile           # Backend container image
-│   └── .dockerignore
+│   │   └── llm.py           # LLM client
+│   └── tests/
+│       └── test_api.py      # Pytest tests
 │
 └── frontend/
-    ├── index.html           # HTML entry point
-    ├── package.json         # Node.js dependencies & scripts
-    ├── vite.config.js       # Vite config with API proxy to backend
+    ├── package.json
+    ├── vite.config.js
+    ├── index.html
+    ├── Dockerfile
     └── src/
-        ├── App.jsx          # React app with routing
-        ├── main.jsx         # React DOM entry point
-        ├── api/
-        │   └── client.js    # API client with streaming support
-        ├── components/
-        │   ├── AvatarUpload.jsx  # Image upload + preview for character avatars
-        │   ├── CharacterCard.jsx
-        │   ├── ChatMessage.jsx
-        │   └── Navbar.jsx
+        ├── App.jsx
         ├── pages/
-        │   ├── Home.jsx           # Character listing
-        │   ├── CharacterCreate.jsx # Create character form
-        │   ├── CharacterEdit.jsx   # Edit character form
-        │   ├── Chat.jsx            # Chat interface
-        │   └── Settings.jsx        # LLM provider settings
+        ├── components/
+        ├── api/
+        │   └── client.js
         └── styles/
-            └── index.css    # Global styles
 ```
 
-Top-level Docker files:
+---
+
+## Running Tests
+
+Backend includes pytest tests:
+
+```cmd
+cd backend
+python -m pytest tests/ -v
 ```
-persona-engine/
-├── docker-compose.yml       # Container orchestration
-├── backend/Dockerfile       # Backend image
-├── frontend/Dockerfile      # Frontend multi-stage image
-└── frontend/nginx.conf      # Nginx config for production serving
-```
+
+Tests use an in-memory database, so they don't affect your real data.
 
 ---
 
 ## Troubleshooting
 
-### "Cannot connect to LM Studio" / "502 Bad Gateway" / Chat returns errors
+### "Cannot connect to Ollama"
 
-- Make sure LM Studio is open, a model is loaded, and the **Local Server** is running
-- Check the **Local LLM URL** in Settings is correct for your setup:
-  - Running locally: `http://localhost:1234/v1`
-  - Running in Docker: `http://host.docker.internal:1234/v1`
-- Make sure the URL ends with **`/v1`**
-- **If you get a 502 Bad Gateway in Docker:** the container can't reach `localhost`. Use `http://host.docker.internal:1234/v1` **and** enable **"Serve on Local Network"** in LM Studio (it binds to `0.0.0.0`; by default it only listens on `127.0.0.1`)
-- Verify LM Studio is reachable from your machine: open `http://localhost:1234/v1/models` in a browser
+**Docker:** Make sure containers are running (`docker ps`) and try accessing http://localhost:8000/api/llm/status
 
-### PowerShell script execution error when activating venv
+**LM Studio:** Ensure LM Studio is running and the server is started in the **Local Server** tab. If running in Docker, enable **"Serve on Local Network"** in LM Studio.
 
-Run this command to allow scripts:
-```powershell
-Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
-```
+### "http://localhost:3000 won't open"
 
-### Backend won't start — "ModuleNotFoundError"
+**Docker:** 
+- Check if containers are running: `docker ps`
+- View logs: `docker compose logs`
+- Rebuild: `docker compose down && docker compose up --build`
 
-Make sure your virtual environment is activated:
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-Your terminal prompt should show `(venv)` at the beginning.
+**Manual setup:**
+- Ensure frontend dev server is running (terminal should show `http://localhost:5173`)
+- Check if you're on the correct port
 
-### Frontend shows "Network Error" or blank page
+### "Model download stuck or very slow"
 
-- Confirm the backend is running on port 8000
-- Check the browser console (F12 → Console tab) for error details
-- The Vite proxy expects the backend at `http://localhost:8000`
+- Check your internet connection
+- Large models (10GB+) take time
+- Try restarting: stop Docker (`docker compose down`), start again (`docker compose up`)
 
-### Port already in use
+### "502 Bad Gateway when chatting"
 
-If port 8000 or 5173 is already taken:
+**Common cause:** LLM not running or wrong URL configured
 
-- **Backend:** Use a different port:
-  ```powershell
-  uvicorn main:app --reload --port 8001
-  ```
-  Then update `vite.config.js` proxy target to match.
+- **For Ollama:** Make sure model is downloaded and Ollama container is running
+- **For LM Studio:** Check LM Studio is running, server is started, and "Serve on Local Network" is enabled
+- **Check the URL:** Go to Settings → verify the LLM URL is correct
 
-- **Frontend:** Vite will automatically try the next port (5174, etc.)
+### "Database reset / lost all characters"
 
-### Database issues / want to start fresh
-
-Delete the SQLite database file and restart the backend:
-```powershell
-cd backend
-Remove-Item characterai.db
-uvicorn main:app --reload --port 8000
-```
-A fresh database will be created automatically.
-
-### Slow responses from the LLM
-
-- Try a smaller/more quantized model in LM Studio (e.g., 7B Q4 instead of 13B Q8)
-- Reduce `max_tokens` in `backend/services/llm.py` (default is 1024)
-- Close other GPU-intensive applications
+If you ran `docker compose down -v`, the database volume was deleted. To prevent this:
+- Use `docker compose down` (without `-v`) to keep data
+- Keep the `backend/data/` folder and its contents
 
 ---
 
-## Quick Reference — All Commands
+## Tips for Development
 
-```powershell
-# Terminal 1: Backend
-cd backend
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+### Rebuilding After Code Changes
 
-# Terminal 2: Frontend
-cd frontend
-npm install
-npm run dev
-
-# Tests
-cd backend
-.\venv\Scripts\Activate.ps1
-pytest tests/ -v
-
-# Docker (alternative to all above)
+**Docker:**
+```cmd
+docker compose down
 docker compose up --build
 ```
 
-- **Manual setup:** open **http://localhost:5173**
-- **Docker:** open **http://localhost:3000**
+**Manual (Python + Node.js):**
+- Backend auto-reloads with `--reload` flag
+- Frontend auto-reloads (Vite watches files)
+- Just save your changes
 
-Start chatting!
+### Accessing Container Logs
+
+```cmd
+docker compose logs -f backend
+docker compose logs -f frontend
+docker compose logs -f ollama
+```
+
+### Entering a Container Shell
+
+```cmd
+docker exec -it characterai-backend bash
+docker exec -it characterai-ollama bash
+```
+
+---
+
+## Performance Tips
+
+- **GPU VRAM:** Larger models (13B+) are slower on CPUs; use smaller models (7B) for fast responses
+- **Model Quantization:** Q4_K_M and Q5_K_M quantizations are good speed/quality trade-offs
+- **Container Resources:** Docker Desktop → Preferences → Resources: set CPU/RAM for containers
+- **Stop background services:** Close unused apps to free up VRAM

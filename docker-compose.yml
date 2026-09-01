@@ -1,16 +1,30 @@
 services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: characterai-ollama
+    volumes:
+      - ./ollama-data:/root/.ollama  # Bind mount to project directory - deleted with project
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    expose:
+      - "11434"
+    restart: unless-stopped
+
   backend:
     build: ./backend
     container_name: characterai-backend
     volumes:
-      - db-data:/app/data
+      - ./backend/data:/app/data  # Database & settings in project - deleted with project
     environment:
       - DATABASE_PATH=/app/data/characterai.db
+      - OLLAMA_BASE_URL=http://ollama:11434
     # Lets the container reach services on the host (e.g. LM Studio at
     # http://host.docker.internal:1234/v1). Required on Linux; a no-op on
     # Docker Desktop where host.docker.internal already resolves.
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      - ollama
     expose:
       - "8000"
     restart: unless-stopped
@@ -23,6 +37,3 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-
-volumes:
-  db-data:

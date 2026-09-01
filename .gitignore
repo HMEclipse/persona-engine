@@ -1,4 +1,9 @@
+# Ollama Models & Data
+ollama-data/
+.ollama/
+
 # Database and Data Files
+backend/data/
 *.db
 *.sqlite
 *.sqlite3
@@ -47,6 +52,12 @@ Thumbs.db
 # Docker
 .docker/
 .dockerignore
+docker-compose.override.yml
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
 
 # Logs
 *.log

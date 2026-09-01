@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getSettings, updateSettings, clearDatabase, getUser, updateUser } from '../api/client';
 import AvatarUpload from '../components/AvatarUpload';
+import LLMInstaller from '../components/LLMInstaller';
 
 const PROVIDERS = [
   { value: 'local', label: 'Local LLM (LM Studio, Ollama, etc.)' },
@@ -123,6 +124,14 @@ export default function Settings() {
         >
           LLM Provider
         </button>
+        {llmForm?.provider === 'local' && (
+          <button 
+            className={`tab-button ${tab === 'local-llm' ? 'active' : ''}`}
+            onClick={() => setTab('local-llm')}
+          >
+            Get LLM Models
+          </button>
+        )}
         <button 
           className={`tab-button ${tab === 'danger' ? 'active' : ''}`}
           onClick={() => setTab('danger')}
@@ -206,21 +215,51 @@ export default function Settings() {
           </div>
 
           {llmForm.provider === 'local' && (
-            <div className="form-group">
-              <label htmlFor="local_url">Local LLM URL</label>
-              <input
-                id="local_url"
-                name="local_url"
-                value={llmForm.local_url}
-                onChange={handleLlmChange}
-                placeholder="http://host.docker.internal:1234/v1"
-              />
-              <small className="form-hint">
-                Running in Docker? Use <code>http://host.docker.internal:1234/v1</code> so the
-                backend container can reach LM Studio on your machine. Also enable
-                "Serve on Local Network" in LM Studio.
-              </small>
-            </div>
+            <>
+              <div className="form-group">
+                <label htmlFor="local_mode">Local LLM Mode</label>
+                <select
+                  id="local_mode"
+                  name="local_mode"
+                  value={llmForm.local_mode || 'ollama'}
+                  onChange={handleLlmChange}
+                  className="settings-select"
+                >
+                  <option value="ollama">Ollama (Recommended - Managed Models)</option>
+                  <option value="custom">Custom Server (LM Studio, etc.)</option>
+                </select>
+                <small className="form-hint">
+                  {llmForm.local_mode === 'ollama' ? (
+                    <>
+                      Ollama provides an easy way to download and manage models locally. 
+                      Go to the <strong>"Get LLM Models"</strong> tab to download a model.
+                    </>
+                  ) : (
+                    <>
+                      Use this if you're running LM Studio or another OpenAI-compatible server on your machine.
+                    </>
+                  )}
+                </small>
+              </div>
+
+              {llmForm.local_mode === 'custom' && (
+                <div className="form-group">
+                  <label htmlFor="custom_server_url">Custom Server URL</label>
+                  <input
+                    id="custom_server_url"
+                    name="custom_server_url"
+                    value={llmForm.custom_server_url || 'http://localhost:1234/v1'}
+                    onChange={handleLlmChange}
+                    placeholder="http://localhost:1234/v1"
+                  />
+                  <small className="form-hint">
+                    Running in Docker? Use <code>http://host.docker.internal:1234/v1</code> so the
+                    backend container can reach LM Studio on your machine. Also enable
+                    "Serve on Local Network" in LM Studio.
+                  </small>
+                </div>
+              )}
+            </>
           )}
 
           {llmForm.provider === 'openai' && (
@@ -284,6 +323,18 @@ export default function Settings() {
             </button>
           </div>
         </form>
+      )}
+
+      {/* Local LLM Tab - Model Installer */}
+      {tab === 'local-llm' && (
+        <div className="character-form">
+          <LLMInstaller />
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setTab('llm')}>
+              Back to Provider Settings
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Danger Zone Tab */}

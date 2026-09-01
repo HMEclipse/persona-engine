@@ -21,7 +21,16 @@ def _resolve_provider(settings: dict) -> tuple[str, dict]:
             "x-api-key": settings.get("anthropic_api_key", ""),
             "anthropic-version": "2023-06-01",
         }
-    return settings.get("local_url", "http://localhost:1234/v1"), {}
+    # Local provider - check if using Ollama or custom server
+    local_mode = settings.get("local_mode", "custom")
+    if local_mode == "ollama":
+        url = settings.get("ollama_url", "http://host.docker.internal:11434/v1")
+        # Ensure /v1 is in the URL for OpenAI-compatible endpoint
+        if not url.endswith("/v1"):
+            url = url.rstrip("/") + "/v1"
+        return url, {}
+    else:
+        return settings.get("custom_server_url", "http://localhost:1234/v1"), {}
 
 
 def _resolve_model(settings: dict) -> str:

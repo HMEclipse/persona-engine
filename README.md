@@ -1,134 +1,210 @@
 # Persona Engine
 
-A local, unfiltered Character.AI clone powered by **LM Studio** (or any OpenAI-compatible local LLM).
+A local, unfiltered Character.AI clone. Create AI characters, customize their personalities, and chat with them entirely on your machine.
 
-I did use a lot of copilot while creating and testing the system. 
+## Data & Privacy First
 
-## Architecture
+This project exists because **your data should be yours**. Here's why Persona Engine is different:
 
-| Layer | Tech |
-|-------|------|
-| Frontend | React 18 + Vite |
-| Backend | Python FastAPI |
-| Database | SQLite (auto-created) |
-| LLM | LM Studio (OpenAI-compatible API on `localhost:1234`) |
+- **No cloud, no tracking** — Everything runs on your PC. No data leaves your machine unless you explicitly send it (e.g., using OpenAI/Anthropic APIs).
+- **No censorship** — Characters say what you tell them to say. No content filters or behavior restrictions imposed by the program.
+- **Complete control** — You own your characters, conversations, and chat history. Download it, backup it, delete it — entirely on your terms.
+- **No ads, no analytics** — This isn't a service trying to monetize you. It's a tool.
 
-## Prerequisites
+All data is stored **locally** — SQLite database, model files, avatars, everything. Delete the project folder and it's all gone. No hidden cloud backups, no account recovery servers.
 
-- **LM Studio** – download from [lmstudio.ai](https://lmstudio.ai), load a model, and start the local server (default: `http://localhost:1234`)
-- **Docker Desktop** (recommended) – [download here](https://www.docker.com/products/docker-desktop/) – OR manually: Python 3.11+ and Node.js 18+
+---
 
-## Quick Start (Docker – Recommended)
+## What You Need
 
-1. **Start LM Studio** – open the app, load a model, go to **Local Server** tab, and click **Start Server**
-2. **Run the app** – in the project root directory:
+- **Docker Desktop** – [download here](https://www.docker.com/products/docker-desktop/)
+  - Handles everything: LLM, backend, frontend, database
+  - One-command setup
+
+## Quick Start (3 Steps)
+
+1. **Start the app:**
    ```bash
    docker compose up --build
    ```
-3. **Open your browser** – go to http://localhost:3000
+   
+2. **Open in browser:** Go to [http://localhost:3000](http://localhost:3000)
 
-That's it! Docker handles both backend and frontend for you.
+3. **Download an AI model:**
+   - Click Settings → **"Get LLM Models"** tab
+   - Pick your GPU's VRAM (4GB, 8GB, 12GB, etc.)
+   - Download a model (one-time setup, takes a few minutes)
+   - Done!
 
-## Manual Setup (Without Docker)
-
-If you prefer to run services manually without Docker, see [SETUP_GUIDE.md](SETUP_GUIDE.md) for step-by-step instructions on running the backend and frontend separately.
+That's it. Everything runs in Docker containers.
 
 ## Using the App
 
-1. **Set up your profile** – click the gear icon and go to "User Profile" to add your name, pronouns, photo, and description. Your preferences are shared with characters to personalize conversations.
-2. **Create a character** – click "New Character", give it a name, persona, and optional greeting
-3. **Chat** – click the chat icon on any character card
-4. **Manage conversations** – sidebar shows all chats with a character; create new or delete old ones
-5. **Settings** – click the gear icon to:
-   - **User Profile** – manage your personal information and photo
-   - **LLM Provider** – configure your LLM (Local, OpenAI, or Anthropic)
-   - **Danger Zone** – permanently clear the database
+- **Profile** — Settings → User Profile (add your name, avatar, preferences)
+- **Create Character** — Click "New Character", give it a name and personality
+- **Chat** — Click any character card to start talking
+- **Settings** — Configure LLM provider (Ollama, OpenAI, Anthropic, or custom server)
 
-## Project Structure
+---
+
+## For Developers
+
+### Architecture
+
+A fully local, containerized AI character chat system:
+
+| Component | Technology | Purpose |
+|-----------|------------|---------|
+| **Frontend** | React 18 + Vite | Modern web UI with real-time streaming |
+| **Backend** | Python FastAPI | REST API with async/await support |
+| **Database** | SQLite | File-based, zero-setup persistence |
+| **LLM** | Ollama (containerized) or local server | OpenAI-compatible API backend |
+
+All communication happens locally. The only external calls are if you explicitly configure OpenAI/Anthropic APIs.
+
+### LLM Options
+
+#### Default: Ollama (Containerized)
+- Runs in Docker alongside the app
+- Download models via the UI ("Get LLM Models" tab)
+- Supports: Mistral, Llama 2/3, Neural Chat, Phi, and 1000+ models
+- Free and completely private
+- **Recommended for most users**
+
+#### Alternative: Local LM Studio
+- Install [LM Studio](https://lmstudio.ai) on your PC
+- Configure custom server URL in Settings
+- Same privacy, gives you manual control over which model is active
+
+#### Cloud APIs
+- **OpenAI** — `gpt-4o`, `gpt-4-turbo` (pay per usage)
+- **Anthropic** — `claude-sonnet-4-20250514`, etc. (pay per usage)
+- Both work seamlessly if you have an API key
+
+### API Overview
+
+Backend provides REST endpoints for all operations:
+
+**Character Management:**
+- `GET /api/characters/` — List all characters
+- `POST /api/characters/` — Create new character
+- `PATCH /api/characters/{id}` — Update character
+- `DELETE /api/characters/{id}` — Delete character
+
+**Conversations:**
+- `POST /api/characters/{id}/conversations` — Start new chat
+- `GET /api/conversations/{id}` — Get conversation history
+- `POST /api/conversations/{id}/chat` — Send message
+- `POST /api/conversations/{id}/chat/stream` — Stream response (SSE)
+
+**LLM Management (Ollama only):**
+- `GET /api/llm/status` — Check Ollama status
+- `GET /api/llm/models/by-vram/{gb}` — Models for VRAM tier
+- `GET /api/llm/installed` — List downloaded models
+- `POST /api/llm/pull` — Download model
+- `DELETE /api/llm/delete/{model}` — Remove model
+
+**Settings & User:**
+- `GET/PUT /api/settings/` — LLM provider configuration
+- `GET/PUT /api/user/` — User profile (name, pronouns, avatar)
+
+Full interactive API docs available at `http://localhost:8000/docs` (Swagger UI).
+
+### Tech Stack Details
+
+**Backend:**
+- `FastAPI` — High-performance async web framework
+- `SQLAlchemy` — ORM for database queries
+- `Pydantic` — Request validation
+- `httpx` — Async HTTP client for LLM calls
+- `pytest` — Test framework
+
+**Frontend:**
+- `React 18` — UI library with hooks
+- `Vite` — Lightning-fast dev server & build tool
+- `Streaming API` — Server-Sent Events (SSE) for real-time chat
+
+**DevOps:**
+- `Docker & Docker Compose` — Containerization
+- `Nginx` — Frontend reverse proxy
+
+### Directory Structure
 
 ```
 backend/
-├── main.py              # FastAPI app entry point
-├── database.py          # SQLAlchemy setup
-├── models.py            # DB models (Character, Conversation, Message)
-├── schemas.py           # Pydantic request/response schemas
-├── routers/
-│   ├── characters.py    # Character CRUD endpoints
-│   └── chats.py         # Conversation & chat endpoints
-├── services/
-│   └── llm.py           # LM Studio API client
-└── tests/
-    └── test_api.py      # API tests
+├── main.py           # FastAPI app entry point
+├── database.py       # SQLAlchemy setup (SQLite)
+├── models.py         # ORM models (Character, Conversation, Message)
+├── schemas.py        # Pydantic request/response schemas
+├── routers/          # API endpoints
+│   ├── characters.py
+│   ├── chats.py
+│   ├── llm.py        # Ollama management
+│   └── settings.py
+└── services/
+    └── llm.py        # LLM provider abstraction
 
 frontend/
 ├── src/
-│   ├── App.jsx
-│   ├── api/client.js    # API client with streaming support
-│   ├── components/      # Reusable UI components
-│   ├── pages/           # Route pages
-│   └── styles/          # CSS
-└── vite.config.js       # Vite config with API proxy
+│   ├── pages/        # Chat, Settings, Home views
+│   ├── components/   # Reusable UI components
+│   ├── api/client.js # API client with streaming
+│   └── styles/
+└── vite.config.js    # API proxy setup
 ```
 
-## API Endpoints
+### Extensibility
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/user/` | Get current user profile |
-| PUT | `/api/user/` | Update user profile |
-| GET | `/api/characters/` | List all characters |
-| POST | `/api/characters/` | Create character |
-| GET | `/api/characters/:id` | Get character |
-| PATCH | `/api/characters/:id` | Update character |
-| DELETE | `/api/characters/:id` | Delete character |
-| POST | `/api/characters/:id/conversations` | New conversation |
-| GET | `/api/characters/:id/conversations` | List conversations |
-| GET | `/api/conversations/:id` | Get conversation + messages |
-| DELETE | `/api/conversations/:id` | Delete conversation |
-| POST | `/api/conversations/:id/chat` | Send message (non-streaming) |
-| POST | `/api/conversations/:id/chat/stream` | Send message (streaming SSE) |
+The architecture is designed for easy additions:
 
-## Running Tests
+- **New LLM provider?** Add logic to `backend/services/llm.py` and `backend/routers/settings.py`
+- **Custom character fields?** Extend `backend/models.py` and frontend schemas
+- **New UI features?** React components in `frontend/src/components/`
+- **Database schema changes?** Modify SQLAlchemy models (auto-created on startup)
 
-```bash
-cd backend
-pytest tests/ -v
-```
+---
 
-## Environment Variables
+## LLM Options
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `LM_STUDIO_BASE_URL` | `http://localhost:1234/v1` | LM Studio API endpoint (set in `services/llm.py`) |
+1. **Start the app:**
+   ```bash
+   docker compose up --build
+   ```
+   
+2. **Open in browser:** Go to [http://localhost:3000](http://localhost:3000)
 
-## Data Storage
+3. **Download an AI model:**
+   - Click Settings → **"Get LLM Models"** tab
+   - Pick your GPU's VRAM (4GB, 8GB, 12GB, etc.)
+   - Download a model (one-time setup, takes a few minutes)
+   - Done!
 
-All data is stored **locally on your machine** and is **never transmitted** to external services (unless you explicitly configure OpenAI or Anthropic as your LLM provider):
+That's it. Everything runs in Docker containers.
 
-### Database Files
-- **SQLite Database**: `backend/characterai.db` (auto-created on first run)
-  - Characters
-  - Conversations
-  - Messages
-  - User profile (name, pronouns, avatar, description)
+## Using the App
 
-### Settings
-- **Settings File**: `backend/settings.json` (auto-created)
-  - LLM provider configuration
-  - API keys (if using OpenAI or Anthropic)
+- **Profile** — Settings → User Profile (add your name, avatar, preferences)
+- **Create Character** — Click "New Character", give it a name and personality
+- **Chat** — Click any character card to start talking
+- **Settings** — Configure LLM provider (Ollama, OpenAI, Anthropic, or custom server)
 
-### Avatar Images
-- Stored as **base64-encoded data** directly in the database
-- No external image uploads or URLs required
+## Data & Privacy
 
-### .gitignore Protection
-A `.gitignore` file is included to ensure:
-- Database files (`*.db`, `*.sqlite`) are never committed
-- Settings files (`settings.json`) are never committed
-- Virtual environments and dependencies are excluded
-- No sensitive data is accidentally pushed to GitHub
+All data stays on your machine:
+- Characters, conversations, messages — stored locally in SQLite
+- AI models — downloaded to your project folder
+- Database & settings — in `backend/data/` (deleted when you delete the project)
 
-**To contribute or share this project safely**: The repository contains only code. All data remains on your local machine.
+**Complete removal:** Just delete the project folder. Everything goes with it.
+
+## For Developers
+
+See [SETUP_GUIDE.md](SETUP_GUIDE.md) for:
+- Detailed setup instructions (3 paths: Docker + Ollama, Docker + LM Studio, manual setup)
+- Development environment configuration
+- Complete API reference
+- Project structure details
+- Troubleshooting guide
 
 ## License
 
