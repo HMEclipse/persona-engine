@@ -10,21 +10,21 @@ export default function CharacterCard({ character, onDelete }) {
     .slice(0, 2);
 
   return (
-    <div className="character-card">
-      <div className="character-avatar">
+    <article className="character-card">
+      <Link to={`/character/${character.id}`} className="character-avatar" aria-label={`Chat with ${character.name}`}>
         {character.avatar_url ? (
           <img src={character.avatar_url} alt={character.name} />
         ) : (
           <span className="avatar-initials">{initials}</span>
         )}
-      </div>
+      </Link>
       <div className="character-info">
-        <h3>{character.name}</h3>
+        <h3><Link to={`/character/${character.id}`}>{character.name}</Link></h3>
         {character.tagline && <p className="tagline">{character.tagline}</p>}
       </div>
       <div className="character-actions">
-        <Link to={`/character/${character.id}`} className="btn btn-icon" title="Chat">
-          <MessageSquare size={18} />
+        <Link to={`/character/${character.id}`} className="btn character-chat" title={`Chat with ${character.name}`}>
+          <MessageSquare size={16} />Start chat
         </Link>
         <Link to={`/character/${character.id}/edit`} className="btn btn-icon" title="Edit">
           <Edit size={18} />
@@ -37,6 +37,6 @@ export default function CharacterCard({ character, onDelete }) {
           <Trash2 size={18} />
         </button>
       </div>
-    </div>
+    </article>
   );
 }

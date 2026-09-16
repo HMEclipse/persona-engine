@@ -1,174 +1,89 @@
 import httpx
-import asyncio
+import json
 from fastapi import APIRouter, HTTPException
-from typing import Optional
+from fastapi.responses import StreamingResponse
+
+from routers.settings import get_raw_settings
 
 router = APIRouter(prefix="/api/llm", tags=["llm"])
 
-# Curated models by VRAM tier
-MODELS_BY_VRAM = {
-    4: [
-        {
-            "name": "phi",
-            "display_name": "Phi (2.7B)",
-            "size_gb": 1.6,
-            "speed": "Very Fast",
-            "quality": "Good for quick responses",
-            "pull_name": "phi:latest",
-        },
-        {
-            "name": "neural-chat",
-            "display_name": "Neural Chat (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Good general-purpose model",
-            "pull_name": "neural-chat:latest",
-        },
-    ],
-    8: [
-        {
-            "name": "mistral",
-            "display_name": "Mistral (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Balanced, good for roleplay",
-            "pull_name": "mistral:latest",
-        },
-        {
-            "name": "neural-chat",
-            "display_name": "Neural Chat (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Good general-purpose model",
-            "pull_name": "neural-chat:latest",
-        },
-        {
-            "name": "dolphin-mixtral",
-            "display_name": "Dolphin Mixtral (8x7B)",
-            "size_gb": 27,
-            "speed": "Slower",
-            "quality": "Very capable, requires high VRAM",
-            "pull_name": "dolphin-mixtral:latest",
-        },
-    ],
-    12: [
-        {
-            "name": "mistral",
-            "display_name": "Mistral (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Balanced, good for roleplay",
-            "pull_name": "mistral:latest",
-        },
-        {
-            "name": "llama2",
-            "display_name": "Llama 2 (13B)",
-            "size_gb": 7.4,
-            "speed": "Fast",
-            "quality": "Excellent for creative writing",
-            "pull_name": "llama2:latest",
-        },
-        {
-            "name": "neural-chat",
-            "display_name": "Neural Chat (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Good general-purpose model",
-            "pull_name": "neural-chat:latest",
-        },
-    ],
-    16: [
-        {
-            "name": "mistral",
-            "display_name": "Mistral (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Balanced, good for roleplay",
-            "pull_name": "mistral:latest",
-        },
-        {
-            "name": "llama2",
-            "display_name": "Llama 2 (13B)",
-            "size_gb": 7.4,
-            "speed": "Fast",
-            "quality": "Excellent for creative writing",
-            "pull_name": "llama2:latest",
-        },
-        {
-            "name": "dolphin-mixtral",
-            "display_name": "Dolphin Mixtral (8x7B)",
-            "size_gb": 27,
-            "speed": "Moderate",
-            "quality": "Very capable, mixture of experts",
-            "pull_name": "dolphin-mixtral:latest",
-        },
-    ],
-    24: [
-        {
-            "name": "mistral",
-            "display_name": "Mistral (7B)",
-            "size_gb": 4.1,
-            "speed": "Fast",
-            "quality": "Balanced, good for roleplay",
-            "pull_name": "mistral:latest",
-        },
-        {
-            "name": "llama2",
-            "display_name": "Llama 2 (13B)",
-            "size_gb": 7.4,
-            "speed": "Fast",
-            "quality": "Excellent for creative writing",
-            "pull_name": "llama2:latest",
-        },
-        {
-            "name": "dolphin-mixtral",
-            "display_name": "Dolphin Mixtral (8x7B)",
-            "size_gb": 27,
-            "speed": "Moderate",
-            "quality": "Very capable, mixture of experts",
-            "pull_name": "dolphin-mixtral:latest",
-        },
-        {
-            "name": "yi",
-            "display_name": "Yi (34B)",
-            "size_gb": 19,
-            "speed": "Slower",
-            "quality": "Excellent reasoning and creativity",
-            "pull_name": "yi:latest",
-        },
-    ],
-}
+VRAM_OPTIONS = (4, 8, 12, 16, 24)
+MODEL_CATALOG = [
+    {
+        "name": "llama3.2", "display_name": "Llama 3.2 3B",
+        "pull_name": "llama3.2:3b-instruct-q4_K_M",
+        "size_gb": 2.0, "min_vram_gb": 4, "quantization": "Q4_K_M",
+        "specialty": "Lightweight dialogue", "speed": "Lightweight",
+        "quality": "A compact starting point for casual character chats. Less nuance than the larger models.",
+    },
+    {
+        "name": "qwen2.5", "display_name": "Qwen 2.5 7B",
+        "pull_name": "qwen2.5:7b-instruct-q4_K_M",
+        "size_gb": 4.7, "min_vram_gb": 8, "quantization": "Q4_K_M",
+        "specialty": "Everyday roleplay", "speed": "Balanced",
+        "quality": "A balanced choice for persona instructions, multilingual dialogue, and structured character drafts.",
+    },
+    {
+        "name": "gemma3", "display_name": "Gemma 3 12B",
+        "pull_name": "gemma3:12b-it-q4_K_M",
+        "size_gb": 8.1, "min_vram_gb": 12, "quantization": "Q4_K_M",
+        "specialty": "Richer dialogue", "speed": "More demanding",
+        "quality": "A larger conversational alternative for varied voices and multilingual scenes. Requires Ollama 0.6+.",
+    },
+    {
+        "name": "qwen2.5", "display_name": "Qwen 2.5 14B",
+        "pull_name": "qwen2.5:14b-instruct-q4_K_M",
+        "size_gb": 9.0, "min_vram_gb": 16, "quantization": "Q4_K_M",
+        "specialty": "Detailed personas", "speed": "More demanding",
+        "quality": "More capacity for layered character instructions and long-form writing, with reliable JSON drafting.",
+    },
+    {
+        "name": "gemma3", "display_name": "Gemma 3 27B",
+        "pull_name": "gemma3:27b-it-q4_K_M",
+        "size_gb": 17.0, "min_vram_gb": 24, "quantization": "Q4_K_M",
+        "specialty": "Quality-first dialogue", "speed": "Most demanding",
+        "quality": "The largest conversational option here, trading latency for more model capacity. Requires Ollama 0.6+.",
+    },
+]
+
+
+def _ollama_url():
+    return get_raw_settings()["ollama_url"].rstrip("/").removesuffix("/v1")
+
+
+def _response_data(response):
+    try:
+        data = response.json() if response.content else {}
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Ollama returned an invalid JSON response")
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="Ollama returned an unexpected response")
+    if response.is_error or data.get("error"):
+        raise HTTPException(status_code=502, detail=data.get("error") or f"Ollama returned HTTP {response.status_code}")
+    return data
 
 
 async def _call_ollama(method: str, endpoint: str, json_data: dict = None, timeout: int = 30):
     """Call the Ollama API."""
-    base_url = "http://ollama:11434"  # Docker internal URL
-    url = f"{base_url}{endpoint}"
+    url = f"{_ollama_url()}{endpoint}"
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            if method.upper() == "GET":
-                response = await client.get(url)
-            elif method.upper() == "POST":
-                response = await client.post(url, json=json_data)
-            elif method.upper() == "DELETE":
-                response = await client.delete(url)
-            else:
-                raise ValueError(f"Unsupported method: {method}")
-            
-            return response.json() if response.text else None
-    except httpx.ConnectError:
-        raise HTTPException(status_code=503, detail="Ollama service not reachable")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ollama error: {str(e)}")
+            response = await client.request(method, url, json=json_data)
+            return _response_data(response)
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Ollama timed out. Check the connection and try again.")
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail="Ollama service not reachable. Check the saved Ollama URL and that Ollama is running.")
 
 
 @router.get("/models/by-vram/{vram_gb}")
 async def get_models_by_vram(vram_gb: int):
     """Get recommended models for a given VRAM amount."""
-    if vram_gb not in MODELS_BY_VRAM:
+    if vram_gb not in VRAM_OPTIONS:
         raise HTTPException(status_code=400, detail="Invalid VRAM value. Choose: 4, 8, 12, 16, or 24")
-    return {"vram_gb": vram_gb, "models": MODELS_BY_VRAM[vram_gb]}
+    models = [model for model in MODEL_CATALOG if model["min_vram_gb"] <= vram_gb]
+    return {"vram_gb": vram_gb, "models": list(reversed(models))}
 
 
 @router.get("/installed")
@@ -195,24 +110,26 @@ async def get_installed_models():
 
 @router.post("/pull")
 async def pull_model(body: dict):
-    """Start downloading a model. Returns a task ID for progress tracking."""
+    """Download an approved model and wait for Ollama to confirm completion."""
     model_name = body.get("model")
-    if not model_name:
+    if not isinstance(model_name, str) or not model_name.strip():
         raise HTTPException(status_code=400, detail="model field is required")
     
-    # Validate model name is in our approved list
-    approved = set()
-    for models_list in MODELS_BY_VRAM.values():
-        for model in models_list:
-            approved.add(model["pull_name"])
+    approved = {model["pull_name"] for model in MODEL_CATALOG}
     
     if model_name not in approved:
         raise HTTPException(status_code=400, detail=f"Model {model_name} not approved")
+
+    if body.get("stream") is True:
+        return StreamingResponse(
+            _pull_events(model_name), media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
     
     try:
-        # Ollama pull is a streaming operation. We'll start it async.
-        # For now, return success. Frontend will poll progress.
-        await _call_ollama("POST", "/api/pull", {"name": model_name}, timeout=300)
+        result = await _call_ollama("POST", "/api/pull", {"model": model_name, "stream": False}, timeout=3600)
+        if result.get("status") != "success":
+            raise HTTPException(status_code=502, detail="Ollama did not confirm the download completed")
         return {"status": "success", "model": model_name}
     except HTTPException:
         raise
@@ -220,16 +137,42 @@ async def pull_model(body: dict):
         raise HTTPException(status_code=500, detail=f"Failed to pull model: {str(e)}")
 
 
-@router.delete("/delete/{model_name}")
+async def _pull_events(model_name):
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=10)) as client:
+            async with client.stream(
+                "POST", f"{_ollama_url()}/api/pull",
+                json={"model": model_name, "stream": True},
+            ) as response:
+                if response.is_error:
+                    await response.aread()
+                    _response_data(response)
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    event = json.loads(line)
+                    if not isinstance(event, dict):
+                        raise ValueError("Unexpected progress record")
+                    yield json.dumps(event) + "\n"
+                    if event.get("error") or event.get("status") == "success":
+                        return
+                yield json.dumps({"error": "Download connection ended before completion. Retry to resume."}) + "\n"
+    except HTTPException as error:
+        yield json.dumps({"error": error.detail}) + "\n"
+    except httpx.TimeoutException:
+        yield json.dumps({"error": "Download stalled. Check the connection and retry to resume."}) + "\n"
+    except httpx.RequestError:
+        yield json.dumps({"error": "Cannot reach Ollama. Check the saved Ollama URL and retry."}) + "\n"
+    except ValueError:
+        yield json.dumps({"error": "Ollama returned invalid download progress."}) + "\n"
+
+
+@router.delete("/delete/{model_name:path}")
 async def delete_model(model_name: str):
     """Delete an installed model."""
     try:
-        # URL decode the model name
-        import urllib.parse
-        decoded_name = urllib.parse.unquote(model_name)
-        
-        await _call_ollama("DELETE", "/api/delete", {"name": decoded_name})
-        return {"status": "success", "model": decoded_name}
+        await _call_ollama("DELETE", "/api/delete", {"model": model_name})
+        return {"status": "success", "model": model_name}
     except HTTPException:
         raise
     except Exception as e:
@@ -248,8 +191,6 @@ async def get_ollama_status():
             "models": [m["name"] for m in models],
         }
     except HTTPException as e:
-        if e.status_code == 503:
-            return {"running": False, "model_count": 0, "models": []}
-        raise
+        return {"running": False, "model_count": 0, "models": [], "detail": e.detail}
     except Exception:
         return {"running": False, "model_count": 0, "models": []}

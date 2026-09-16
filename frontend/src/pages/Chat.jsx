@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Send, Plus, ArrowLeft, Trash2, RotateCcw } from 'lucide-react';
+import { Send, Plus, ArrowLeft, Trash2, RotateCcw, PanelLeft, X } from 'lucide-react';
 import {
   getCharacter,
   getConversations,
@@ -24,6 +24,7 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [error, setError] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -77,6 +78,7 @@ export default function Chat() {
       const data = await getConversation(convId);
       setActiveConversation(data);
       setMessages(data.messages || []);
+      setSidebarOpen(false);
       if (!character && data.character_id) {
         loadCharacter(data.character_id);
       }
@@ -172,12 +174,14 @@ export default function Chat() {
   return (
     <div className="chat-page">
       {/* Sidebar */}
-      <div className="chat-sidebar">
+      {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close conversation history" onClick={() => setSidebarOpen(false)} />}
+      <div className={`chat-sidebar ${sidebarOpen ? 'is-open' : ''}`} id="conversation-history">
         <div className="sidebar-header">
-          <button className="btn btn-icon" onClick={() => navigate('/')}>
+          <button className="btn btn-icon" onClick={() => navigate('/')} title="Back to characters" aria-label="Back to characters">
             <ArrowLeft size={18} />
           </button>
           <h3>{character.name}</h3>
+          <button className="btn btn-icon mobile-history-toggle" onClick={() => setSidebarOpen(false)} title="Close history" aria-label="Close history"><X size={18} /></button>
         </div>
         <button className="btn btn-primary sidebar-new-chat" onClick={handleNewConversation}>
           <Plus size={16} /> New Chat
@@ -187,11 +191,12 @@ export default function Chat() {
             <div
               key={conv.id}
               className={`conversation-item ${activeConversation?.id === conv.id ? 'active' : ''}`}
-              onClick={() => loadConversation(conv.id)}
             >
-              <span className="conv-title">{conv.title || 'Untitled'}</span>
+              <button className="conv-title" onClick={() => loadConversation(conv.id)}>{conv.title || 'Untitled'}</button>
               <button
                 className="btn btn-icon btn-sm"
+                title="Delete conversation"
+                aria-label={`Delete ${conv.title || 'conversation'}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleDeleteConversation(conv.id);
@@ -207,7 +212,11 @@ export default function Chat() {
       {/* Chat area */}
       <div className="chat-main">
         <div className="chat-header">
-          <h2>{character.name}</h2>
+          <div className="chat-identity">
+            <button className="btn btn-icon mobile-history-toggle" onClick={() => setSidebarOpen(true)} title="Conversation history" aria-label="Conversation history" aria-expanded={sidebarOpen} aria-controls="conversation-history"><PanelLeft size={19} /></button>
+            {character.avatar_url && <img className="chat-header-avatar" src={character.avatar_url} alt="" />}
+            <div><h2>{character.name}</h2>{character.tagline && <p>{character.tagline}</p>}</div>
+          </div>
           <button 
             className="btn btn-icon" 
             onClick={handleReset}
@@ -236,13 +245,14 @@ export default function Chat() {
           <input
             ref={inputRef}
             type="text"
+            aria-label={`Message ${character.name}`}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={`Message ${character.name}...`}
             disabled={sending || !activeConversation}
             autoFocus
           />
-          <button type="submit" className="btn btn-primary" disabled={sending || !input.trim()}>
+          <button type="submit" className="btn btn-primary" title="Send message" aria-label="Send message" disabled={sending || !input.trim() || !activeConversation}>
             <Send size={18} />
           </button>
         </form>

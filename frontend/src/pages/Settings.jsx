@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UserRound, SlidersHorizontal, Cpu, ShieldAlert, Save, Check, ArrowLeft } from 'lucide-react';
 import { getSettings, updateSettings, clearDatabase, getUser, updateUser } from '../api/client';
 import AvatarUpload from '../components/AvatarUpload';
 import LLMInstaller from '../components/LLMInstaller';
@@ -16,6 +17,7 @@ export default function Settings() {
   
   // LLM Settings
   const [llmForm, setLlmForm] = useState(null);
+  const [savedSettings, setSavedSettings] = useState(null);
   const [llmSaving, setLlmSaving] = useState(false);
   const [llmSaved, setLlmSaved] = useState(false);
   
@@ -32,7 +34,7 @@ export default function Settings() {
 
   useEffect(() => {
     Promise.all([
-      getSettings().then(setLlmForm).catch(() => setError('Failed to load LLM settings')),
+      getSettings().then((settings) => { setLlmForm(settings); setSavedSettings(settings); }).catch(() => setError('Failed to load LLM settings')),
       getUser().then(setUserForm).catch(() => setError('Failed to load user profile')),
     ]);
   }, []);
@@ -50,6 +52,7 @@ export default function Settings() {
     try {
       const result = await updateSettings(llmForm);
       setLlmForm(result);
+      setSavedSettings(result);
       setLlmSaved(true);
       setTimeout(() => setLlmSaved(false), 2000);
     } catch (err) {
@@ -105,38 +108,42 @@ export default function Settings() {
   if (!llmForm || !userForm) return <div className="loading">{error || 'Loading...'}</div>;
 
   return (
-    <div className="form-page">
-      <h1>Settings</h1>
+    <div className="form-page settings-page">
+      <div className="page-heading"><span className="eyebrow">THE CONTROL ROOM</span><h1>Settings<span className="heading-dot">.</span></h1></div>
       
       {error && <div className="error-banner">{error}</div>}
 
       {/* Tabs */}
-      <div className="settings-tabs">
+      <div className="settings-tabs" role="group" aria-label="Settings sections">
         <button 
+          aria-pressed={tab === 'user'}
           className={`tab-button ${tab === 'user' ? 'active' : ''}`}
           onClick={() => setTab('user')}
         >
-          User Profile
+          <UserRound size={17} />Profile
         </button>
         <button 
+          aria-pressed={tab === 'llm'}
           className={`tab-button ${tab === 'llm' ? 'active' : ''}`}
           onClick={() => setTab('llm')}
         >
-          LLM Provider
+          <SlidersHorizontal size={17} />Provider
         </button>
-        {llmForm?.provider === 'local' && (
+        {savedSettings?.provider === 'local' && (
           <button 
+            aria-pressed={tab === 'local-llm'}
             className={`tab-button ${tab === 'local-llm' ? 'active' : ''}`}
             onClick={() => setTab('local-llm')}
           >
-            Get LLM Models
+            <Cpu size={17} />Models
           </button>
         )}
         <button 
+          aria-pressed={tab === 'danger'}
           className={`tab-button ${tab === 'danger' ? 'active' : ''}`}
           onClick={() => setTab('danger')}
         >
-          Danger Zone
+          <ShieldAlert size={17} />Data
         </button>
       </div>
 
@@ -190,7 +197,7 @@ export default function Settings() {
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/')}>Back</button>
             <button type="submit" className="btn btn-primary" disabled={userSaving}>
-              {userSaving ? 'Saving...' : userSaved ? '✓ Saved' : 'Save Profile'}
+              {userSaved ? <Check size={16} /> : <Save size={16} />}{userSaving ? 'Saving...' : userSaved ? 'Saved' : 'Save Profile'}
             </button>
           </div>
         </form>
@@ -228,19 +235,20 @@ export default function Settings() {
                   <option value="ollama">Ollama (Recommended - Managed Models)</option>
                   <option value="custom">Custom Server (LM Studio, etc.)</option>
                 </select>
-                <small className="form-hint">
-                  {llmForm.local_mode === 'ollama' ? (
-                    <>
-                      Ollama provides an easy way to download and manage models locally. 
-                      Go to the <strong>"Get LLM Models"</strong> tab to download a model.
-                    </>
-                  ) : (
-                    <>
-                      Use this if you're running LM Studio or another OpenAI-compatible server on your machine.
-                    </>
-                  )}
-                </small>
               </div>
+
+              {llmForm.local_mode === 'ollama' && (
+                <>
+                  <div className="form-group">
+                    <label htmlFor="ollama_url">Ollama URL</label>
+                    <input id="ollama_url" name="ollama_url" type="url" required value={llmForm.ollama_url || ''} onChange={handleLlmChange} placeholder="http://localhost:11434" />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="ollama_model">Active model tag</label>
+                    <input id="ollama_model" name="ollama_model" value={llmForm.ollama_model || ''} onChange={handleLlmChange} placeholder="qwen2.5:7b-instruct-q4_K_M" />
+                  </div>
+                </>
+              )}
 
               {llmForm.local_mode === 'custom' && (
                 <div className="form-group">
@@ -319,19 +327,22 @@ export default function Settings() {
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => navigate('/')}>Back</button>
             <button type="submit" className="btn btn-primary" disabled={llmSaving}>
-              {llmSaving ? 'Saving...' : llmSaved ? '✓ Saved' : 'Save Settings'}
+              {llmSaved ? <Check size={16} /> : <Save size={16} />}{llmSaving ? 'Saving...' : llmSaved ? 'Saved' : 'Save Settings'}
             </button>
           </div>
         </form>
       )}
 
       {/* Local LLM Tab - Model Installer */}
-      {tab === 'local-llm' && (
-        <div className="character-form">
-          <LLMInstaller />
+      {savedSettings?.provider === 'local' && (
+        <div hidden={tab !== 'local-llm'}>
+          <LLMInstaller settings={savedSettings} onSettingsChange={(settings) => {
+            setSavedSettings(settings);
+            setLlmForm((current) => ({ ...current, provider: settings.provider, local_mode: settings.local_mode, ollama_model: settings.ollama_model }));
+          }} />
           <div className="form-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setTab('llm')}>
-              Back to Provider Settings
+              <ArrowLeft size={16} />Provider settings
             </button>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, PencilLine } from 'lucide-react';
 import { createCharacter, generateCharacter } from '../api/client';
 import AvatarUpload from '../components/AvatarUpload';
 
@@ -78,7 +78,7 @@ export default function CharacterCreate() {
 
   return (
     <div className="form-page">
-      <h1>Create Character</h1>
+      <div className="page-heading"><span className="eyebrow">THE CHARACTER STUDIO</span><h1>Create Character<span className="heading-dot">.</span><PencilLine className="heading-pencil" size={24} /></h1></div>
       <form onSubmit={handleSubmit} className="character-form">
         {error && <div className="error-banner">{error}</div>}
 
@@ -87,10 +87,8 @@ export default function CharacterCreate() {
             <Sparkles size={18} />
             <span>Create with AI</span>
           </div>
-          <p className="ai-assist-desc">
-            Enter a rough idea and let the AI fill in the details below. You can edit anything afterwards.
-          </p>
           <textarea
+            aria-label="Character idea"
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
             placeholder="e.g. A grumpy medieval blacksmith who secretly writes poetry"
@@ -145,7 +143,7 @@ export default function CharacterCreate() {
 
         <div className="form-actions">
           <button type="button" className="btn btn-secondary" onClick={() => navigate('/')}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating...' : 'Create Character'}</button>
+          <button type="submit" className="btn btn-primary btn-create" disabled={saving}><PencilLine size={16} />{saving ? 'Creating...' : 'Create Character'}</button>
         </div>
       </form>
     </div>

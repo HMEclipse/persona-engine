@@ -31,10 +31,10 @@ All data is stored **locally** — SQLite database, model files, avatars, everyt
 2. **Open in browser:** Go to [http://localhost:3000](http://localhost:3000)
 
 3. **Download an AI model:**
-   - Click Settings → **"Get LLM Models"** tab
+   - Click Settings → **Models** tab
    - Pick your GPU's VRAM (4GB, 8GB, 12GB, etc.)
    - Download a model (one-time setup, takes a few minutes)
-   - Done!
+   - Click **Use for chats** on the downloaded model.
 
 That's it. Everything runs in Docker containers.
 
@@ -66,10 +66,59 @@ All communication happens locally. The only external calls are if you explicitly
 
 #### Default: Ollama (Containerized)
 - Runs in Docker alongside the app
-- Download models via the UI ("Get LLM Models" tab)
-- Supports: Mistral, Llama 2/3, Neural Chat, Phi, and 1000+ models
+- Download models via Settings > Models, then choose **Use for chats**
+- Curated options: Llama 3.2, Qwen 2.5, and Gemma 3 instruction-tuned models
 - Free and completely private
 - **Recommended for most users**
+
+#### Recommended Models
+
+These explicit Q4_K_M tags replace the old Phi, Neural Chat, Llama 2, Yi, and
+oversized Mixtral recommendations. Tags and download sizes were checked against
+the linked Ollama model cards. These are practical starting points for character
+dialogue and JSON character generation, not a hardware benchmark or a claim to
+be the newest models available.
+
+| GPU VRAM | Model / Exact Tag | Approx. Download | Best Starting Use |
+|----------|-------------------|------------------|-------------------|
+| 4 GB | [Llama 3.2 3B](https://ollama.com/library/llama3.2:3b-instruct-q4_K_M) `llama3.2:3b-instruct-q4_K_M` | 2.0 GB | Lightweight dialogue; less character nuance |
+| 8 GB | [Qwen 2.5 7B](https://ollama.com/library/qwen2.5:7b-instruct-q4_K_M) `qwen2.5:7b-instruct-q4_K_M` | 4.7 GB | Everyday roleplay and structured character drafts |
+| 12 GB | [Gemma 3 12B](https://ollama.com/library/gemma3:12b-it-q4_K_M) `gemma3:12b-it-q4_K_M` | 8.1 GB | Larger multilingual dialogue alternative |
+| 16 GB | [Qwen 2.5 14B](https://ollama.com/library/qwen2.5:14b-instruct-q4_K_M) `qwen2.5:14b-instruct-q4_K_M` | 9.0 GB | More detailed personas and writing |
+| 24 GB | [Gemma 3 27B](https://ollama.com/library/gemma3:27b-it-q4_K_M) `gemma3:27b-it-q4_K_M` | 17 GB | Quality-first dialogue, with higher latency |
+
+Qwen 2.5 specifically documents improved roleplay, system-prompt adherence, and
+JSON output. These non-thinking instruction models also fit the app's existing
+chat and character-generation paths without requiring reasoning-output handling.
+Gemma 3 requires Ollama 0.6 or newer. All models retain their own training,
+behavioral limitations, and licenses; the app cannot guarantee unrestricted
+responses or consistent character fidelity.
+
+VRAM tiers are conservative estimates for roughly **4K context**, including
+runtime/KV-cache headroom, not just model-file size. The filter is cumulative:
+a larger GPU also sees smaller options, but never a model above its recommended
+memory tier. It does not detect hardware, change Ollama's context setting, or
+guarantee full GPU offload. Longer contexts, other GPU workloads, and Ollama
+configuration can increase memory use. Installed models are listed separately,
+regardless of the selected recommendation filter.
+
+#### Ollama Connection and Downloads
+
+Save the Ollama URL in **Settings > Provider** before downloading. Both model
+management and chat use this saved address:
+
+- Native backend and native Ollama: `http://localhost:11434`.
+- Existing compose deployment: `http://ollama:11434`, supplied as the default by `OLLAMA_BASE_URL`.
+- Backend container with Ollama on the host: `http://host.docker.internal:11434`.
+
+Existing saved URLs are preserved; correct them in Settings if they point at an
+old server. Downloads stream progress and upstream errors. Percentages apply to
+the current model layer, not the entire download. Retry can reuse layers Ollama
+has already downloaded. Switching Settings tabs keeps progress; leaving Settings
+or reloading disconnects progress tracking and may require a retry/refresh.
+An interrupted response is never treated as success. No model downloads happen
+automatically. **Use for chats** saves the exact installed tag for both chat and
+character generation; download alone does not activate a model.
 
 #### Alternative: Local LM Studio
 - Install [LM Studio](https://lmstudio.ai) on your PC
@@ -101,7 +150,7 @@ Backend provides REST endpoints for all operations:
 - `GET /api/llm/status` — Check Ollama status
 - `GET /api/llm/models/by-vram/{gb}` — Models for VRAM tier
 - `GET /api/llm/installed` — List downloaded models
-- `POST /api/llm/pull` — Download model
+- `POST /api/llm/pull` — Download model; `{"model":"<approved-tag>","stream":true}` returns NDJSON progress/errors; omitting `stream` waits for a JSON result
 - `DELETE /api/llm/delete/{model}` — Remove model
 
 **Settings & User:**
@@ -174,10 +223,10 @@ The architecture is designed for easy additions:
 2. **Open in browser:** Go to [http://localhost:3000](http://localhost:3000)
 
 3. **Download an AI model:**
-   - Click Settings → **"Get LLM Models"** tab
+   - Click Settings → **Models** tab
    - Pick your GPU's VRAM (4GB, 8GB, 12GB, etc.)
    - Download a model (one-time setup, takes a few minutes)
-   - Done!
+   - Click **Use for chats** on the downloaded model.
 
 That's it. Everything runs in Docker containers.
 

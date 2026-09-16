@@ -71,6 +71,49 @@ export const getSettings = () => request('/settings/');
 export const updateSettings = (data) => request('/settings/', { method: 'PUT', body: JSON.stringify(data) });
 export const clearDatabase = () => request('/settings/database', { method: 'DELETE' });
 
+export const getModelsByVram = (vram, signal) => request(`/llm/models/by-vram/${vram}`, { signal });
+export const getOllamaStatus = () => request('/llm/status');
+export const getInstalledModels = () => request('/llm/installed');
+export const deleteModel = (model) => request(`/llm/delete/${encodeURIComponent(model)}`, { method: 'DELETE' });
+
+export async function* pullModel(model, signal) {
+  const response = await fetch(`${API_BASE}/llm/pull`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, stream: true }),
+    signal,
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `Download failed (HTTP ${response.status})`);
+  }
+  if (!response.body) throw new Error('Download progress is unavailable. Retry to resume.');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      if (done && buffer.trim()) lines.push(buffer);
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.error) throw new Error(event.error);
+        yield event;
+        if (event.status === 'success') return;
+      }
+      if (done) throw new Error('Download ended before completion. Retry to resume.');
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 // User
 export const getUser = () => request('/user/');
 export const updateUser = (data) => request('/user/', { method: 'PUT', body: JSON.stringify(data) });

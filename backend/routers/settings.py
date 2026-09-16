@@ -15,7 +15,8 @@ SETTINGS_FILE = _data_dir / "settings.json"
 DEFAULT_SETTINGS = {
     "provider": "local",
     "local_mode": "ollama",  # "ollama" or "custom"
-    "ollama_url": "http://host.docker.internal:11434",  # Default for Docker Desktop
+    "ollama_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434"),
+    "ollama_model": "",
     "custom_server_url": "http://localhost:1234/v1",  # Fallback for custom servers
     "openai_api_key": "",
     "openai_model": "gpt-4o",

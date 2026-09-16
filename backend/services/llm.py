@@ -24,7 +24,7 @@ def _resolve_provider(settings: dict) -> tuple[str, dict]:
     # Local provider - check if using Ollama or custom server
     local_mode = settings.get("local_mode", "custom")
     if local_mode == "ollama":
-        url = settings.get("ollama_url", "http://host.docker.internal:11434/v1")
+        url = settings.get("ollama_url", "http://localhost:11434").rstrip("/")
         # Ensure /v1 is in the URL for OpenAI-compatible endpoint
         if not url.endswith("/v1"):
             url = url.rstrip("/") + "/v1"
@@ -39,6 +39,11 @@ def _resolve_model(settings: dict) -> str:
         return settings.get("openai_model", "gpt-4o")
     if provider == "anthropic":
         return settings.get("anthropic_model", "claude-sonnet-4-20250514")
+    if settings.get("local_mode", "custom") == "ollama":
+        model = settings.get("ollama_model", "").strip()
+        if not model:
+            raise ValueError("Select an installed Ollama model in Settings > Models before chatting.")
+        return model
     return "local"
 
 

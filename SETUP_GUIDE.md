@@ -80,12 +80,16 @@ Ollama runs in a Docker container. You download models from the app's Settings t
 ### Step 3: Download a Model (One-Time Setup)
 
 1. Click **Settings** (gear icon) in the top-right
-2. Click the **"Get LLM Models"** tab
+2. Click the **Models** tab
 3. Select your GPU's VRAM (4GB, 8GB, 12GB, 16GB, or 24GB)
 4. Click **Download** on a recommended model
 5. Wait for the download to complete (takes 5-30 minutes depending on model size and internet speed)
+6. Click **Use for chats** to activate the exact downloaded model tag
 
-Once downloaded, you're ready to create characters and chat!
+The progress bar tracks the current download layer. Failed or interrupted
+downloads show an error and can be retried. The recommendation filter includes
+runtime headroom for roughly 4K context; download size is not total VRAM use.
+See the [model recommendations](README.md#recommended-models) for tags and tradeoffs.
 
 ### Step 4: Stopping & Restarting
 
@@ -264,13 +268,15 @@ Now you can create characters and start chatting!
 
 ## LLM Configuration
 
-Click **Settings** (gear icon) → **LLM Provider** to configure.
+Click **Settings** (gear icon) → **Provider** to configure.
 
 ### Ollama (Containerized in Docker)
 
 - **Mode:** Ollama
-- No URL needed — automatically configured
-- Go to **"Get LLM Models"** tab to download models
+- **Ollama URL:** `http://ollama:11434` for the existing compose deployment; `OLLAMA_BASE_URL` supplies this default
+- For a native backend and native Ollama, save `http://localhost:11434` instead
+- Existing saved URLs take precedence; update an outdated URL in Provider settings
+- Go to **Models** to download models, then click **Use for chats**
 - Models are stored in `ollama-data/` folder in your project
 
 ### Local LM Studio or Custom Server

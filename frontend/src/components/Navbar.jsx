@@ -1,17 +1,17 @@
-import { Link } from 'react-router-dom';
-import { MessageSquare, Plus, Sun, Moon, Settings } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { MessageSquare, PencilLine, Sun, Moon, Settings } from 'lucide-react';
 
 export default function Navbar({ theme, onToggleTheme }) {
   return (
     <nav className="navbar">
       <Link to="/" className="navbar-brand">
-        <MessageSquare size={24} />
+        <span className="brand-mark"><MessageSquare size={22} /></span>
         <span>Persona Engine</span>
       </Link>
       <div className="navbar-actions">
-        <Link to="/settings" className="btn btn-icon" title="Settings">
+        <NavLink to="/settings" className="btn btn-icon" title="Settings" aria-label="Settings">
           <Settings size={20} />
-        </Link>
+        </NavLink>
         <button
           className="theme-toggle"
           onClick={onToggleTheme}
@@ -19,8 +19,8 @@ export default function Navbar({ theme, onToggleTheme }) {
         >
           {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
         </button>
-        <Link to="/create" className="btn btn-primary">
-          <Plus size={18} />
+        <Link to="/create" className="btn btn-primary btn-create" title="New Character" aria-label="New Character">
+          <PencilLine size={18} />
           <span>New Character</span>
         </Link>
       </div>

@@ -1,461 +1,206 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { Cpu, Download, Check, Trash2, RefreshCw, HardDrive, Zap, Loader2, CircleAlert, ExternalLink } from 'lucide-react';
+import { getModelsByVram, getOllamaStatus, getInstalledModels, pullModel, deleteModel, updateSettings } from '../api/client';
 
 const VRAM_OPTIONS = [4, 8, 12, 16, 24];
 
-export default function LLMInstaller() {
+export default function LLMInstaller({ settings, onSettingsChange }) {
   const [selectedVram, setSelectedVram] = useState(8);
   const [models, setModels] = useState([]);
   const [installedModels, setInstalledModels] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [downloading, setDownloading] = useState(null);
-  const [ollama_status, setOllamaStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [download, setDownload] = useState(null);
+  const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
+  const [catalogError, setCatalogError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const downloadController = useRef(null);
+  const mutationLock = useRef(false);
+  const activeModel = settings.provider === 'local' && settings.local_mode === 'ollama' ? settings.ollama_model : '';
 
   useEffect(() => {
-    loadModels(selectedVram);
-    checkOllamaStatus();
-  }, [selectedVram]);
-
-  async function loadModels(vram) {
+    const controller = new AbortController();
     setLoading(true);
-    setError('');
-    try {
-      const response = await fetch(`/api/llm/models/by-vram/${vram}`);
-      if (!response.ok) throw new Error('Failed to load models');
-      const data = await response.json();
-      setModels(data.models);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function checkOllamaStatus() {
-    try {
-      const response = await fetch('/api/llm/status');
-      const data = await response.json();
-      setOllamaStatus(data);
-      
-      if (data.running) {
-        loadInstalledModels();
-      }
-    } catch (err) {
-      setOllamaStatus({ running: false });
-    }
-  }
-
-  async function loadInstalledModels() {
-    try {
-      const response = await fetch('/api/llm/installed');
-      if (!response.ok) throw new Error('Failed to load installed models');
-      const data = await response.json();
-      setInstalledModels(data.models || []);
-    } catch (err) {
-      console.error('Error loading installed models:', err);
-    }
-  }
-
-  async function handleInstall(modelPullName, displayName) {
-    setDownloading(modelPullName);
-    setError('');
-    try {
-      const response = await fetch('/api/llm/pull', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: modelPullName }),
+    setModels([]);
+    setCatalogError('');
+    getModelsByVram(selectedVram, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setModels(data.models);
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted) setCatalogError(failure.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
-      
-      if (!response.ok) {
-        const error_data = await response.json();
-        throw new Error(error_data.detail || 'Failed to download model');
+    return () => controller.abort();
+  }, [selectedVram, catalogRetry]);
+
+  useEffect(() => {
+    refreshConnection();
+  }, [settings.ollama_url]);
+
+  useEffect(() => () => downloadController.current?.abort(), []);
+
+  async function refreshConnection() {
+    setRefreshing(true);
+    setError('');
+    try {
+      const connection = await getOllamaStatus();
+      setStatus(connection);
+      if (connection.running) {
+        const installed = await getInstalledModels();
+        setInstalledModels(installed.models || []);
+      } else {
+        setInstalledModels([]);
       }
-      
-      setError(`✓ ${displayName} downloaded successfully!`);
-      setTimeout(() => {
-        loadInstalledModels();
-        checkOllamaStatus();
-      }, 1000);
-    } catch (err) {
-      setError(`Error downloading ${displayName}: ${err.message}`);
+    } catch (failure) {
+      setError(failure.message);
+      setStatus({ running: false });
+      setInstalledModels([]);
     } finally {
-      setDownloading(null);
+      setRefreshing(false);
+    }
+  }
+
+  async function handleInstall(model) {
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    const controller = new AbortController();
+    downloadController.current = controller;
+    setBusy(model.pull_name);
+    setError('');
+    setNotice('');
+    setDownload({ model, status: 'Connecting to Ollama', completed: 0, total: 0 });
+    try {
+      for await (const event of pullModel(model.pull_name, controller.signal)) {
+        setDownload({ ...event, model });
+      }
+      setNotice(`${model.display_name} downloaded.`);
+      await refreshConnection();
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setError(failure.message);
+        setDownload((current) => ({ ...current, failed: true }));
+      }
+    } finally {
+      setBusy('');
+      mutationLock.current = false;
+      downloadController.current = null;
+    }
+  }
+
+  async function handleUse(modelName) {
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    setBusy(modelName);
+    setError('');
+    setNotice('');
+    try {
+      const saved = await updateSettings({ ollama_model: modelName, provider: 'local', local_mode: 'ollama' });
+      onSettingsChange(saved);
+      setNotice(`${modelName} is now active for chats.`);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy('');
+      mutationLock.current = false;
     }
   }
 
   async function handleDelete(modelName) {
-    if (!confirm(`Delete ${modelName}? This cannot be undone.`)) return;
-    
+    if (mutationLock.current || !window.confirm(`Delete ${modelName}? This removes its downloaded files.`)) return;
+    mutationLock.current = true;
+    setBusy(modelName);
     setError('');
+    setNotice('');
     try {
-      const response = await fetch(`/api/llm/delete/${encodeURIComponent(modelName)}`, {
-        method: 'DELETE',
-      });
-      
-      if (!response.ok) {
-        const error_data = await response.json();
-        throw new Error(error_data.detail || 'Failed to delete model');
-      }
-      
-      loadInstalledModels();
-      setError(`✓ ${modelName} deleted`);
-    } catch (err) {
-      setError(`Error deleting model: ${err.message}`);
+      await deleteModel(modelName);
+      setInstalledModels((current) => current.filter((model) => model.name !== modelName));
+      setNotice(`${modelName} deleted.`);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy('');
+      mutationLock.current = false;
     }
   }
 
+  const progress = download?.total > 0 ? Math.min(100, Math.round((download.completed || 0) / download.total * 100)) : null;
+
   return (
-    <div className="llm-installer">
-      <div className="llm-section">
-        <h3>🤖 Ollama Local LLM</h3>
-        
-        {ollama_status?.running ? (
-          <div className="status-indicator success">✓ Ollama is running</div>
-        ) : (
-          <div className="status-indicator warning">⚠ Ollama is not running. Make sure Docker is running and containers are started.</div>
-        )}
-
-        {error && <div className={`status-message ${error.includes('✓') ? 'success' : 'error'}`}>{error}</div>}
-
-        {/* VRAM Selection */}
-        <div className="vram-selector">
-          <label>Your GPU VRAM:</label>
-          <div className="vram-buttons">
-            {VRAM_OPTIONS.map(vram => (
-              <button
-                key={vram}
-                className={`vram-button ${selectedVram === vram ? 'active' : ''}`}
-                onClick={() => setSelectedVram(vram)}
-              >
-                {vram}GB
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Available Models */}
-        <div className="models-grid">
-          <h4>Available Models for {selectedVram}GB VRAM:</h4>
-          {loading ? (
-            <p>Loading models...</p>
-          ) : models.length === 0 ? (
-            <p>No models available for this VRAM tier.</p>
-          ) : (
-            <div className="model-cards">
-              {models.map(model => {
-                const isInstalled = installedModels.some(m => m.name.includes(model.name));
-                const isDownloading = downloading === model.pull_name;
-
-                return (
-                  <div key={model.pull_name} className="model-card">
-                    <div className="model-header">
-                      <h5>{model.display_name}</h5>
-                      {isInstalled && <span className="installed-badge">✓ Installed</span>}
-                    </div>
-                    <p className="model-meta">{model.size_gb}GB • {model.speed}</p>
-                    <p className="model-description">{model.quality}</p>
-                    
-                    <div className="model-actions">
-                      {!isInstalled && (
-                        <button
-                          className="btn-download"
-                          onClick={() => handleInstall(model.pull_name, model.display_name)}
-                          disabled={isDownloading || !ollama_status?.running}
-                        >
-                          {isDownloading ? '⟳ Downloading...' : 'Download'}
-                        </button>
-                      )}
-                      {isInstalled && (
-                        <button
-                          className="btn-delete"
-                          onClick={() => handleDelete(model.pull_name)}
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Installed Models */}
-        {installedModels.length > 0 && (
-          <div className="installed-models">
-            <h4>Your Installed Models:</h4>
-            <ul className="model-list">
-              {installedModels.map(model => (
-                <li key={model.name}>
-                  <span className="model-name">{model.name}</span>
-                  <span className="model-size">({(model.size / 1024 / 1024 / 1024).toFixed(2)}GB)</span>
-                  <button
-                    className="btn-delete-small"
-                    onClick={() => handleDelete(model.name)}
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+    <section className="llm-installer" aria-label="Local models">
+      <div className="model-workspace-heading">
+        <div className="section-heading"><Cpu size={22} /><h2>Local models</h2></div>
+        <button className="btn btn-icon" onClick={refreshConnection} disabled={refreshing || !!busy} title="Refresh Ollama connection" aria-label="Refresh Ollama connection">
+          <RefreshCw size={18} className={refreshing ? 'spin' : ''} />
+        </button>
       </div>
-
-      <style jsx>{`
-        .llm-installer {
-          padding: 20px;
-          color: #ddd;
-        }
-
-        .llm-section h3 {
-          margin-bottom: 20px;
-          font-size: 18px;
-          color: #fff;
-        }
-
-        .status-indicator {
-          padding: 12px;
-          border-radius: 8px;
-          margin-bottom: 15px;
-          font-weight: 500;
-        }
-
-        .status-indicator.success {
-          background-color: rgba(40, 167, 69, 0.2);
-          color: #66bb6a;
-          border: 1px solid rgba(40, 167, 69, 0.4);
-        }
-
-        .status-indicator.warning {
-          background-color: rgba(255, 193, 7, 0.15);
-          color: #fbc02d;
-          border: 1px solid rgba(255, 193, 7, 0.3);
-        }
-
-        .status-message {
-          padding: 12px;
-          border-radius: 8px;
-          margin-bottom: 15px;
-          font-weight: 500;
-        }
-
-        .status-message.success {
-          background-color: rgba(40, 167, 69, 0.2);
-          color: #66bb6a;
-          border: 1px solid rgba(40, 167, 69, 0.4);
-        }
-
-        .status-message.error {
-          background-color: rgba(244, 67, 54, 0.2);
-          color: #ef5350;
-          border: 1px solid rgba(244, 67, 54, 0.4);
-        }
-
-        .vram-selector {
-          margin-bottom: 30px;
-        }
-
-        .vram-selector label {
-          display: block;
-          margin-bottom: 12px;
-          font-weight: 600;
-          color: #fff;
-        }
-
-        .vram-buttons {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-        }
-
-        .vram-button {
-          padding: 10px 16px;
-          border: 2px solid #444;
-          background: #2a2a2a;
-          border-radius: 6px;
-          cursor: pointer;
-          font-weight: 500;
-          color: #ddd;
-          transition: all 0.2s;
-        }
-
-        .vram-button:hover {
-          border-color: #007bff;
-          color: #007bff;
-        }
-
-        .vram-button.active {
-          background: #007bff;
-          color: white;
-          border-color: #007bff;
-        }
-
-        .models-grid {
-          margin-bottom: 30px;
-        }
-
-        .models-grid h4 {
-          margin: 20px 0 15px 0;
-          font-size: 16px;
-          color: #fff;
-        }
-
-        .model-cards {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-          gap: 15px;
-        }
-
-        .model-card {
-          border: 1px solid #444;
-          border-radius: 8px;
-          padding: 16px;
-          background: #2a2a2a;
-          transition: all 0.2s;
-        }
-
-        .model-card:hover {
-          border-color: #007bff;
-          box-shadow: 0 2px 8px rgba(0, 123, 255, 0.2);
-        }
-
-        .model-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 12px;
-        }
-
-        .model-header h5 {
-          margin: 0;
-          font-size: 15px;
-          color: #fff;
-        }
-
-        .installed-badge {
-          background: #28a745;
-          color: white;
-          padding: 4px 8px;
-          border-radius: 4px;
-          font-size: 12px;
-          font-weight: 600;
-        }
-
-        .model-meta {
-          font-size: 13px;
-          color: #999;
-          margin: 0 0 8px 0;
-        }
-
-        .model-description {
-          font-size: 13px;
-          color: #bbb;
-          margin: 0 0 12px 0;
-          line-height: 1.4;
-        }
-
-        .model-actions {
-          display: flex;
-          gap: 8px;
-        }
-
-        .btn-download,
-        .btn-delete {
-          flex: 1;
-          padding: 10px;
-          border: none;
-          border-radius: 6px;
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-
-        .btn-download {
-          background: #007bff;
-          color: white;
-        }
-
-        .btn-download:hover:not(:disabled) {
-          background: #0056b3;
-        }
-
-        .btn-download:disabled {
-          background: #555;
-          cursor: not-allowed;
-          color: #999;
-        }
-
-        .btn-delete {
-          background: #dc3545;
-          color: white;
-        }
-
-        .btn-delete:hover {
-          background: #c82333;
-        }
-
-        .installed-models {
-          margin-top: 30px;
-          padding: 16px;
-          background: #2a2a2a;
-          border-radius: 8px;
-          border: 1px solid #444;
-        }
-
-        .installed-models h4 {
-          margin-top: 0;
-          color: #fff;
-        }
-
-        .model-list {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-        }
-
-        .model-list li {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 12px;
-          border-bottom: 1px solid #444;
-          font-size: 14px;
-        }
-
-        .model-list li:last-child {
-          border-bottom: none;
-        }
-
-        .model-name {
-          font-weight: 600;
-          color: #fff;
-          flex: 1;
-        }
-
-        .model-size {
-          color: #999;
-          font-size: 13px;
-          margin: 0 12px;
-        }
-
-        .btn-delete-small {
-          padding: 6px 12px;
-          background: #dc3545;
-          color: white;
-          border: none;
-          border-radius: 4px;
-          font-size: 12px;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-
-        .btn-delete-small:hover {
-          background: #c82333;
-        }
-      `}</style>
-    </div>
+      <div className={`connection-strip ${status?.running ? 'connected' : ''}`} role="status">
+        <span className="connection-dot" />
+        <strong>{refreshing ? 'Checking Ollama' : status?.running ? 'Ollama connected' : 'Ollama unavailable'}</strong>
+        <span className="connection-url">{settings.ollama_url}</span>
+      </div>
+      {status && !status.running && <div className="model-warning"><CircleAlert size={17} /><span>{status.detail || 'Check the saved Ollama URL in Provider settings and that Ollama is running.'}</span></div>}
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {notice && <div className="success-banner" role="status"><Check size={16} /> {notice}</div>}
+      {download && download.status !== 'success' && (
+        <div className="download-status" role="status" aria-live="polite">
+          <div className="download-heading">
+            {download.failed ? <CircleAlert size={18} /> : <Loader2 size={18} className="spin" />}
+            <strong>{download.model.display_name}</strong>
+            <span>{download.failed ? 'Interrupted' : progress === null ? 'Preparing' : `${progress}% of layer`}</span>
+          </div>
+          <progress aria-label="Model layer download progress" max="100" value={progress ?? undefined} />
+          <div className="download-detail"><span>{download.failed ? 'Download incomplete' : download.status}</span>
+            {download.failed && <button className="btn btn-secondary" disabled={!!busy} onClick={() => handleInstall(download.model)}><RefreshCw size={14} />Retry download</button>}
+          </div>
+        </div>
+      )}
+      <div className="model-filter-bar">
+        <span className="filter-label"><Cpu size={16} />GPU memory</span>
+        <div className="vram-buttons" role="group" aria-label="GPU memory">
+          {VRAM_OPTIONS.map((vram) => <button key={vram} className={`vram-button ${selectedVram === vram ? 'active' : ''}`} aria-pressed={selectedVram === vram} onClick={() => setSelectedVram(vram)}>{vram} GB</button>)}
+        </div>
+      </div>
+      <div className="model-list-heading"><h3>Recommended for {selectedVram} GB</h3><span>{loading ? 'Loading' : `${models.length} options`} / Q4_K_M</span></div>
+      {catalogError ? <div className="error-banner" role="alert">{catalogError} <button className="btn btn-secondary" onClick={() => setCatalogRetry((current) => current + 1)}><RefreshCw size={14} />Retry</button></div> : loading ? <div className="loading">Finding models...</div> : (
+        <div className="model-cards">
+          {models.map((model, index) => {
+            const installed = installedModels.some((item) => item.name === model.pull_name);
+            const active = activeModel === model.pull_name;
+            const downloading = busy === model.pull_name && download?.model.pull_name === model.pull_name && !download.failed && download.status !== 'success';
+            return (
+              <article className={`model-card ${index === 0 ? 'recommended-model' : ''}`} key={model.pull_name}>
+                <div className="model-card-top"><span className="model-icon"><Cpu size={22} /></span><span className="model-specialty">{model.specialty}</span></div>
+                <div className="model-header"><h4>{model.display_name}</h4>{active ? <span className="model-badge"><Check size={12} />Active</span> : index === 0 ? <span className="model-badge pick">Our pick</span> : null}</div>
+                <p className="model-description">{model.quality}</p>
+                <div className="model-specs"><span><HardDrive size={14} />{model.size_gb} GB disk</span><span><Cpu size={14} />{model.min_vram_gb} GB+ VRAM</span></div>
+                <div className="model-card-footer">
+                  {installed ? <button className={`btn ${active ? 'btn-secondary' : 'btn-primary'}`} disabled={active || !!busy || !status?.running} onClick={() => handleUse(model.pull_name)}>{active ? <Check size={15} /> : <Zap size={15} />}{active ? 'Active for chats' : 'Use for chats'}</button> : <button className="btn btn-primary" onClick={() => handleInstall(model)} disabled={!!busy || !status?.running}>{downloading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}{downloading ? 'Downloading' : 'Download'}</button>}
+                  <a className="btn btn-icon" href={`https://ollama.com/library/${model.pull_name}`} target="_blank" rel="noreferrer" title={`${model.display_name} model card`} aria-label={`${model.display_name} model card`}><ExternalLink size={16} /></a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+      <p className="memory-note">VRAM estimates include headroom for roughly 4K context. Longer chats and other GPU apps need more memory; fit and speed vary by hardware.</p>
+      <div className="installed-models">
+        <div className="model-list-heading"><h3><HardDrive size={17} />Installed models</h3><span>{installedModels.length} on this Ollama server</span></div>
+        {installedModels.length === 0 ? <div className="installed-empty">No installed models{status?.running ? ' yet.' : ' available.'}</div> : <ul className="model-list">{installedModels.map((model) => (
+          <li key={model.name}>
+            <div className="installed-model-info"><strong>{model.name}</strong><span>{(model.size / 1e9).toFixed(1)} GB{activeModel === model.name ? ' / Active for chats' : ''}</span></div>
+            <div className="installed-model-actions">
+              <button className="btn btn-icon" title={activeModel === model.name ? 'Active for chats' : 'Use for chats'} aria-label={`Use ${model.name} for chats`} disabled={!!busy || activeModel === model.name} onClick={() => handleUse(model.name)}>{activeModel === model.name ? <Check size={17} /> : <Zap size={17} />}</button>
+              <button className="btn btn-icon btn-danger" title={activeModel === model.name ? 'Select another model before deleting the active model' : 'Delete model'} aria-label={`Delete ${model.name}`} disabled={!!busy || activeModel === model.name} onClick={() => handleDelete(model.name)}><Trash2 size={17} /></button>
+            </div>
+          </li>
+        ))}</ul>}
+      </div>
+    </section>
   );
 }
